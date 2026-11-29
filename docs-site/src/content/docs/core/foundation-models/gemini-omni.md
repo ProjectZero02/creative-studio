@@ -1,9 +1,9 @@
 ---
 title: "Gemini Omni"
-description: "Video generation and editing workspace powered by Gemini Omni and the Vertex AI Interactions API: text, image, first/last frame and reference to video, edit, extend, upscale, and multi-turn refinement."
+description: "Video generation and editing workspace powered by Gemini Omni and the Gemini Enterprise Agent Platform Interactions API: text, image, first/last frame and reference to video, edit, extend, upscale, and multi-turn refinement."
 ---
 
-The **Gemini Omni** workspace (`/gemini-omni`) is a video generation and editing studio built on the Vertex AI **Interactions API**. It defaults to `gemini-omni-1.2-flash`; Gemini Omni 1.1 (`gemini-omni-1.1-flash-preview`) stays selectable from the model dropdown. One page covers seven modes, and every result can be refined in a multi-turn chat thread.
+The **Gemini Omni** workspace (`/gemini-omni`) is a video generation and editing studio built on the Agent Platform **Interactions API**. It defaults to `gemini-omni-1.2-flash`; Gemini Omni 1.1 (`gemini-omni-1.1-flash-preview`) stays selectable from the model dropdown. One page covers seven modes, and every result can be refined in a multi-turn chat thread.
 
 ![Gemini Omni Interaction Architecture](../assets/diagrams/foundation-gemini-omni-light.webp)
 

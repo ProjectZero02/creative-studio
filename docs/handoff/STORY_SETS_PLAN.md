@@ -150,7 +150,7 @@ class StorySet:
 - **Clips** (`story_service.clip_inputs`):
   - Build `r2v_references` from: the storyboard frame first, then the cast faces/fronts, then the location plate, then props.
   - Cap it at the model's `max_reference_images` from `config/omni_models.py`; drop props first, then extra character views.
-  - Google's Vertex page doesn't state Omni's cap ([refs page](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/generate-videos-from-references)). Our registry says 10 for 1.2 Flash, but third parties say 5–7, so add `STORY_MAX_CLIP_REFERENCES` (default 6) and test it.
+  - Google's Gemini Enterprise Agent Platform page doesn't state Omni's cap ([refs page](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/generate-videos-from-references)). Our registry says 10 for 1.2 Flash, but third parties say 5–7, so add `STORY_MAX_CLIP_REFERENCES` (default 6) and test it.
   - Say "Use the images as references" in the prompt, and name each one.
   - The continuity path (`i2v` from the last frame) and the Omni thread for spoken takes stay the same. A new take after the 30 s cap re-anchors on the set refs, which is exactly where drift used to creep in.
 - **Prompts** (`clip_prompt`):
@@ -165,11 +165,11 @@ class StorySet:
 | Gemini TTS preset + identical style prompt | Works now ([docs](https://docs.cloud.google.com/text-to-speech/docs/gemini-tts)) | Narrator voiceover. Consistent across films if model, voice and style are pinned. |
 | On-camera: a fixed `voice.description` in every Omni prompt + one Omni thread per take | Works now, but only a best effort between takes | People speaking on screen |
 | Chirp 3 Instant Custom Voice | Allow-listed via Google Cloud sales; needs a ≤10 s sample plus a consent recording ([docs](https://docs.cloud.google.com/text-to-speech/docs/chirp3-instant-custom-voice)) | A client's real brand voice for voiceover. Keep the field; build it later if the owner gets access. |
-| Omni voice references (audio in) | Shown in Flow; not in the Vertex docs we could reach, probably allow-listed | Would truly lock on-camera voices. Keep `omni_voice_ref`; don't build until confirmed. |
+| Omni voice references (audio in) | Shown in Flow; not in the Agent Platform docs we could reach, probably allow-listed | Would truly lock on-camera voices. Keep `omni_voice_ref`; don't build until confirmed. |
 
 So:
 - **Sets fully fix look consistency.**
-- **For voices,** they fix the narrator and make on-camera voices much steadier (same description, same thread per take), but they can't guarantee an identical on-camera voice across takes until Omni voice references are available on Vertex.
+- **For voices,** they fix the narrator and make on-camera voices much steadier (same description, same thread per take), but they can't guarantee an identical on-camera voice across takes until Omni voice references are available on Agent Platform.
 - Say this plainly in the PR. Don't invent a workaround such as dubbing; the owner rejected TTS dubbing over on-camera speech.
 
 ## Steps (one logical commit each)
@@ -177,7 +177,7 @@ So:
 1. `services/story_sets.py`: dataclasses, local and Firestore stores, owner checks, and the to/from dict helpers. Unit tests.
 2. `Story` / `Scene` fields, plus lazy migration of old stories. Tests.
 3. The auto-build JSON prompt and parser (cast/locations/props plus per-scene ids). Tests with fixed JSON.
-4. The backend `generate_set_image` (Vertex = Nano Banana via `models.gemini.generate_image_from_prompt_and_images`, plus mock), and the `"set"` job kind in `story_jobs.py` with retry. Tests with the mock backend.
+4. The backend `generate_set_image` (Agent Platform = Nano Banana via `models.gemini.generate_image_from_prompt_and_images`, plus mock), and the `"set"` job kind in `story_jobs.py` with retry. Tests with the mock backend.
 5. The Set step UI, the Create-step set picker, and the Sets library (rename / duplicate / delete with a confirm dialog).
 6. Use sets in `frame_prompt` / `generate_frame`, `clip_inputs` and `clip_prompt`. Tests for reference ordering and the cap.
 7. Docs:
@@ -188,7 +188,7 @@ So:
 ## Testing
 
 - Use pytest from the venv. AGENTS.md "Testing" explains `PYTHONDONTWRITEBYTECODE=1` and the `Default` dataclass gotcha.
-- Mock every Vertex call. Run the Story suites: `test/test_story_studio.py`, `test/test_story_timeline.py`, `test/test_storyboard_video.py`, plus a new `test/test_story_sets.py`.
+- Mock every Agent Platform call. Run the Story suites: `test/test_story_studio.py`, `test/test_story_timeline.py`, `test/test_storyboard_video.py`, plus a new `test/test_story_sets.py`.
 - Run `ruff check --select F,E9,B` on changed files only.
 - Browser check in demo mode (launch config `genmedia-story-demo`, `STORY_STUDIO_MOCK=true`) at 1440 and 390 px, light and dark:
   1. Auto-build a set.
@@ -216,4 +216,4 @@ So:
 - **Omni's reference cap is unconfirmed:** pick refs per shot and keep the cap configurable.
 - **Fine details drift:** logos, accessories and small text can still drift. Props help but don't guarantee them.
 - **More images, more cost:** auto-build makes about 4 images per character plus 2–3 per location. Show the count before running, and let the user skip it ("No set").
-- **Voice limits:** on-camera voice identity across takes stays best-effort until Omni voice references are on Vertex.
+- **Voice limits:** on-camera voice identity across takes stays best-effort until Omni voice references are on Agent Platform.

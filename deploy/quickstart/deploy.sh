@@ -37,7 +37,7 @@
 #                      Google accounts you grant "IAP-secured Web App User" get in.
 #
 # Costs: Cloud Run scales to zero, so an idle demo costs close to nothing.
-# Generation (Vertex AI), storage and Firestore are billed per use.
+# Generation (Agent Platform), storage and Firestore are billed per use.
 set -euo pipefail
 
 PROJECT="${PROJECT_ID:-}"

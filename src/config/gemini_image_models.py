@@ -163,7 +163,7 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
         button_label="2.1",
         max_input_images=14,
         max_output_images=1,
-        # Validated live on the default Vertex `global` endpoint (2026-10-06
+        # Validated live on the default Agent Platform `global` endpoint (2026-10-06
         # spike): the literal id works without a custom base_url, so the flag
         # stays False. See nanobanana-2.1-spike-2026-10-06.md.
         requires_base_url=False,

@@ -9,7 +9,7 @@ The owner said:
 
 > "we should use the latest of all google models for this software, if omni is the newest and best we should use that and retire veo. same with the image and rest of the AI suite"
 
-So: for every AI job in the app, use the newest and best Google model on Vertex AI, and make Gemini Omni the video model everywhere instead of Veo.
+So: for every AI job in the app, use the newest and best Google model on Gemini Enterprise Agent Platform, and make Gemini Omni the video model everywhere instead of Veo.
 
 ## Who owns what (avoid merge conflicts)
 
@@ -67,7 +67,7 @@ From `src/config/default.py` and grep:
 | Virtual try-on | `VTO_MODEL_ID` | `virtual-try-on-001` |
 | TTS (story only, not yours) | `STORY_TTS_MODEL` | `gemini-2.5-flash-tts` |
 
-The newest models were **not verified** for any row. Check each one against the current Vertex docs and Model Garden. Cite the page and confirm the ID is served in the app's region before switching. In particular:
+The newest models were **not verified** for any row. Check each one against the current Agent Platform docs and Model Garden. Cite the page and confirm the ID is served in the app's region before switching. In particular:
 - `gemini-3-flash-preview` and `gemini-3.1-flash-lite` look old next to the 3.8 / 4 models;
 - `lyria-002` may have a newer Lyria;
 - the TTS models may have newer Gemini TTS versions.
@@ -82,17 +82,17 @@ A session began this work and was stopped. Its uncommitted diff is in `docs/hand
 ## Research you can rely on (cited)
 
 - **Omni vs Veo for consistent speech.** Nothing documented makes Veo keep one voice across clips:
-  - the Veo extend docs say nothing about voice ([Vertex: extend a Veo video](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/extend-a-veo-video));
+  - the Veo extend docs say nothing about voice ([Agent Platform: extend a Veo video](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/extend-a-veo-video));
   - a third-party test found no voice consistency even with a fixed seed ([ndurner](https://ndurner.substack.com/p/google-veo-31)).
 - **Omni multi-turn keeps the voice.** Continuing a generated video with `previous_interaction_id` is documented as supporting voice-preserving extension ([Gemini API Omni docs](https://aistudio.google.com/docs/omni)).
 - **Omni limits:**
   - extension adds 3–10 s per turn and uses the last 10 s of input;
-  - total length is up to 30 s (Gemini API docs) or 40 s on Vertex ([Vertex extend](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/extend-videos.md.txt));
-  - stored interactions last 7 days ([Vertex text-to-video](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/generate-videos-from-text.md.txt));
+  - total length is up to 30 s (Gemini API docs) or 40 s on Agent Platform ([Agent Platform extend](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/extend-videos.md.txt));
+  - stored interactions last 7 days ([Agent Platform text-to-video](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/generate-videos-from-text.md.txt));
   - first clips are 3–15 s on 1.2 Flash ([references](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/generate-videos-from-references.md.txt)).
 - **Omni API quirk (verified live in this repo).** The Interactions API rejects `previous_interaction_id` together with a video `task` ("previous_interaction_id is not allowed when video task is set"). See the comment in `src/models/omni.py`.
-- **Omni seed.** `generation_config.seed` is supported ([Vertex video overview](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/video/overview)), but `models/omni.py` does not pass it yet.
-- **Voice references.** Omni voice or audio references exist only on Vertex, and appear to be allowlist-gated (unconfirmed) ([Omni 1.2 launch post](https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemini-omni-1-2-flash/)). Don't build on them.
+- **Omni seed.** `generation_config.seed` is supported ([Agent Platform video overview](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/video/overview)), but `models/omni.py` does not pass it yet.
+- **Voice references.** Omni voice or audio references exist only on Agent Platform, and appear to be allowlist-gated (unconfirmed) ([Omni 1.2 launch post](https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemini-omni-1-2-flash/)). Don't build on them.
 
 ## Plan
 

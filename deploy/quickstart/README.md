@@ -31,8 +31,8 @@ Sign in at `<URL>/login`, then add your colleagues and clients from the avatar m
 
 | Thing           | Name                                                        | Why                                                                                                                                                                                   |
 | --------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| APIs            | from `deploy/scripts/apis.txt` (+ Secret Manager)         | Vertex AI, Firestore, Storage, Cloud Run, Cloud Build                                                                                                                                 |
-| Service account | `genmedia-studio-run@…`                                  | Runs the app; Vertex AI user, Firestore user, bucket object admin, log writer, signs its own media links                                                                              |
+| APIs            | from `deploy/scripts/apis.txt` (+ Secret Manager)         | Gemini Enterprise Agent Platform, Firestore, Storage, Cloud Run, Cloud Build                                                                                                                                 |
+| Service account | `genmedia-studio-run@…`                                  | Runs the app; Agent Platform user, Firestore user, bucket object admin, log writer, signs its own media links                                                                              |
 | Bucket          | `<project>-genmedia-assets` (private)                     | Generated images, videos and audio                                                                                                                                                    |
 | Firestore       | database `create-studio-asset-metadata` + library indexes | Library, users, stories                                                                                                                                                               |
 | Secrets         | `genmedia-session-secret`, `genmedia-admin-password`    | Sign-in cookie key and first admin password (session mode)                                                                                                                            |
@@ -52,7 +52,7 @@ If your organisation blocks public Cloud Run services (the "Domain restricted sh
 
 ## Costs
 
-An idle demo costs close to nothing: Cloud Run scales to zero. You pay per use for Vertex AI generation (Veo is the most expensive), storage and Firestore.
+An idle demo costs close to nothing: Cloud Run scales to zero. You pay per use for Agent Platform generation (Veo is the most expensive), storage and Firestore.
 `--min-instances 1` removes the cold start (about 10 to 20 seconds) but bills one instance all day.
 
 ## Update or remove

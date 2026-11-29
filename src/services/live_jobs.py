@@ -329,7 +329,7 @@ def _friendly(exc: Exception) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Runners: mock (local demo, no cloud) and real (Vertex, GCS, Firestore)
+# Runners: mock (local demo, no cloud) and real (Agent Platform, GCS, Firestore)
 # ---------------------------------------------------------------------------
 
 
@@ -621,7 +621,7 @@ def _mock_voice(job: LiveJob) -> RunResult:
 
 
 # ---------------------------------------------------------------------------
-# Real runners (Vertex, GCS, Firestore), mirroring the studio pages
+# Real runners (Agent Platform, GCS, Firestore), mirroring the studio pages
 # ---------------------------------------------------------------------------
 
 

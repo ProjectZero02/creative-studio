@@ -43,7 +43,7 @@ dsh has native `SKILL.md` discovery via `@deepseek-ai/dsh-skill-filesystem`, whi
 
 ## Authentication
 
-The genmedia MCP servers call Vertex AI from the server process, so each needs Google Cloud Application Default Credentials (ADC) and a project ID. For dsh, set these in the entry's `config.env`, not your shell:
+The genmedia MCP servers call Gemini Enterprise Agent Platform from the server process, so each needs Google Cloud Application Default Credentials (ADC) and a project ID. For dsh, set these in the entry's `config.env`, not your shell:
 
 ```bash
 gcloud auth application-default login

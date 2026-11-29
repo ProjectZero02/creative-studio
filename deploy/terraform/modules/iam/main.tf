@@ -15,7 +15,7 @@
 */
 
 # iam module: the runtime (application) service account, the Cloud Build service
-# account, and all of their platform-agnostic IAM bindings. The Vertex AI service
+# account, and all of their platform-agnostic IAM bindings. The Agent Platform service
 # agent identity + binding live here as well. Behavior-preserving; every attribute
 # value is preserved exactly. Bindings that reference the Cloud Run service
 # (build_service, iap_cloudrun_access) remain in the root for now to avoid a
@@ -48,7 +48,7 @@ resource "google_project_iam_member" "creative_studio_tasks_enqueuer" {
   member  = google_service_account.creative_studio.member
 }
 
-/* There are times when Vertex service account is not automatically provisioned, creating explicitly to be sure */
+/* There are times when Agent Platform service account is not automatically provisioned, creating explicitly to be sure */
 resource "google_project_service_identity" "vertex_sa" {
   provider = google-beta
   project  = var.project_id

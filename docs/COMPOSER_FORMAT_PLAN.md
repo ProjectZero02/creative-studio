@@ -29,7 +29,7 @@ pattern people already know from chat apps.
    studio and demo page gets it).
 7. **Empty state:** no dashed outline and no hint sentence under the title;
    icon centred in its tile.
-8. **Home:** remove the "Google Cloud · Vertex AI" eyebrow and the line under
+8. **Home:** remove the "Google Cloud · Gemini Enterprise Agent Platform" eyebrow and the line under
    the call button.
 
 ## Where

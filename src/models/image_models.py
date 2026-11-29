@@ -29,7 +29,7 @@ def generate_virtual_models(prompt: str, num_images: int) -> list[str]:
     """Generates multiple virtual model images and saves them to GCS.
 
     Text-to-image virtual model generation via Nano Banana (Gemini image). The
-    Imagen model family returns HTTP 404 on Vertex AI, so this helper routes
+    Imagen model family returns HTTP 404 on Agent Platform, so this helper routes
     through the Gemini image adapter, which is text-only when ``images=[]``.
 
     Args:

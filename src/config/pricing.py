@@ -72,6 +72,7 @@ PRICE_CACHE_TTL_SECONDS = 12 * 60 * 60
 CATALOG_RETRY_SECONDS = 30 * 60  # after a failed read, wait before trying again
 _CATALOG_BASE_URL = "https://cloudbilling.googleapis.com/v1"
 _BILLING_SCOPE = "https://www.googleapis.com/auth/cloud-billing.readonly"
+# Cloud Billing catalog display name for Agent Platform (still "Vertex AI" there).
 VERTEX_SERVICE = "Vertex AI"
 # Call statuses that Google bills (see the module docstring).
 BILLED_STATUSES = frozenset({"success", "failed_after_output", "timeout_maybe_billed"})

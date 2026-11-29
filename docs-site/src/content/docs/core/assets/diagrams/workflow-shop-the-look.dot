@@ -17,7 +17,7 @@ digraph workflow_shop_the_look {
   subgraph cluster_vto {
     label = "2. Sequential garment try-on loop";
     class = "accent";
-    vto   [label="generate_vto_image\nVertex AI VTO", class="primary code"];
+    vto   [label="generate_vto_image\nAgent Platform VTO", class="primary code"];
     judge [label="select_best_image\nGemini garment judge", class="agent-blue code"];
   }
 

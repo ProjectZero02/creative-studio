@@ -17,7 +17,7 @@
 Mirrors ``nano_banana_2_lite_probe.py`` for ``gemini-nano-banana-2.1``. Unlike
 the Lite model, Nano Banana 2.1 supports 1K/2K/4K resolutions and grounding
 (Google/image search), so 4K is expected to SUCCEED. The literal model id was
-validated on the default Vertex ``global`` endpoint (spike 2026-10-06); no
+validated on the default Agent Platform ``global`` endpoint (spike 2026-10-06); no
 custom base_url is required.
 """
 
@@ -38,7 +38,7 @@ MODEL_NAME = "gemini-nano-banana-2.1"
 
 @pytest.fixture(scope="module")
 def client() -> genai.Client:
-    """Initialize Vertex AI GenAI SDK Client."""
+    """Initialize Agent Platform GenAI SDK Client."""
     http_options = None
     if cfg.GEMINI_IMAGE_GEN_API_BASE_URL:
         http_options = {"base_url": cfg.GEMINI_IMAGE_GEN_API_BASE_URL}

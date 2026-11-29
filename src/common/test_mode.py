@@ -266,7 +266,10 @@ def install_guard() -> None:
             aiplatform.gapic.PredictionServiceClient,
             "predict",
             _wrap_sync,
-            "a Vertex AI predict call",
+            "an Agent Platform predict call",
         )
     except Exception:  # pylint: disable=broad-except
-        logger.warning("test_mode: could not guard Vertex predict", exc_info=True)
+        logger.warning(
+            "test_mode: could not guard Agent Platform predict",
+            exc_info=True,
+        )

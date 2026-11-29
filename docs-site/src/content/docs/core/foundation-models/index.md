@@ -1,6 +1,6 @@
 ---
 title: "Foundation Model Workspaces"
-description: "Overview of the direct Vertex AI and Cloud AI foundation model workspaces in GenMedia Creative Studio and their shared request lifecycle."
+description: "Overview of the direct Gemini Enterprise Agent Platform and Cloud AI foundation model workspaces in GenMedia Creative Studio and their shared request lifecycle."
 ---
 
 GenMedia Creative Studio provides dedicated, interactive workspaces for exploring Google Cloud's generative media foundation models directly. Before chaining models into multi-step creative pipelines, creators and engineers can use these direct workspaces to test prompts, compare model variants, inspect acoustic and visual telemetry, and curate reusable assets in the shared Studio Library.
@@ -11,7 +11,7 @@ GenMedia Creative Studio provides dedicated, interactive workspaces for explorin
 
 | Workspace | Route | Primary Models (`config/`) | Key Capabilities |
 | :--- | :--- | :--- | :--- |
-| **[Gemini Omni](/genmedia-creative-studio/core/foundation-models/gemini-omni/)** | `/gemini-omni` | `gemini-omni-1.2-flash` (default), `gemini-omni-1.1-flash-preview` | Video generation and editing via the Vertex AI Interactions API (`interactions.create`): Text-to-Video, Image-to-Video, First/Last Frame, Reference-to-Video, video Edit, Extend and Upscale (1.2), with resolution (`360p`–`4k`), aspect ratio and duration controls and a multi-turn refinement chat. |
+| **[Gemini Omni](/genmedia-creative-studio/core/foundation-models/gemini-omni/)** | `/gemini-omni` | `gemini-omni-1.2-flash` (default), `gemini-omni-1.1-flash-preview` | Video generation and editing via the Agent Platform Interactions API (`interactions.create`): Text-to-Video, Image-to-Video, First/Last Frame, Reference-to-Video, video Edit, Extend and Upscale (1.2), with resolution (`360p`–`4k`), aspect ratio and duration controls and a multi-turn refinement chat. |
 | **[Veo](/genmedia-creative-studio/core/foundation-models/veo/)** | `/veo` | Gemini Omni by default; Veo with `SHOW_VEO_MODELS=true`: `veo-3.1-generate-001`, `veo-3.1-fast-generate-001`, `veo-3.1-lite-generate-001`, `veo-3.0-*`, `veo-2.0-*` | Asynchronous long-running operation (`generate_videos`) video synthesis across Text-to-Video (T2V), Image-to-Video (I2V), First/Last Frame Interpolation, Reference-to-Video (R2V), and Video Extension. |
 | **[Gemini Image Generation (Nano Banana)](/genmedia-creative-studio/core/foundation-models/nano-banana/)** | `/nano-banana` | `gemini-3.1-flash-image-preview` (Nano Banana 2), `gemini-3.1-flash-image-lite-preview` (2 Lite), `gemini-3-pro-image-preview` (Pro), `gemini-2.5-flash-image` | Conversational image generation and multi-reference editing (`up to 14` reference images), `1K`/`2K`/`4K` output sizing, aspect ratio controls, and Google Search grounding. |
 | **[Lyria](/genmedia-creative-studio/core/foundation-models/lyria/)** | `/lyria` | `lyria-3-pro-preview` (default, `LYRIA_DEFAULT_MODEL`), `lyria-3-clip-preview`, `lyria-002` | Instrumental and vocal music synthesis supporting text prompts, custom lyrics, image conditioning, and C2PA provenance metadata preservation. |
@@ -20,7 +20,7 @@ GenMedia Creative Studio provides dedicated, interactive workspaces for explorin
 | **[Gemini Writers Workshop](/genmedia-creative-studio/core/foundation-models/writers-workshop/)** | `/gemini-writers-workshop` | `gemini-4-argon` (default) / `gemini-3.8-flash` (`GEMINI_WRITERS_WORKSHOP_MODELS`) | Multimodal prompt engineering and narrative ideation workspace with customizable system instructions and persistent Firestore `PromptTemplate` libraries. |
 
 :::note[Imagen Deprecation Notice]
-Legacy Imagen 3 and Imagen 4 workspaces (`/imagen`) are being deprecated across Vertex AI (beginning with `imagen-3.0-fast-generate-001` and `imagen-3.0-generate-002` shut downs, followed by Imagen 4 on June 24, 2026). All new image generation and editing workflows in GenMedia Creative Studio standardize on **[Gemini Image Generation (Nano Banana)](/genmedia-creative-studio/core/foundation-models/nano-banana/)**.
+Legacy Imagen 3 and Imagen 4 workspaces (`/imagen`) are being deprecated across Agent Platform (beginning with `imagen-3.0-fast-generate-001` and `imagen-3.0-generate-002` shut downs, followed by Imagen 4 on June 24, 2026). All new image generation and editing workflows in GenMedia Creative Studio standardize on **[Gemini Image Generation (Nano Banana)](/genmedia-creative-studio/core/foundation-models/nano-banana/)**.
 :::
 
 ---
@@ -37,10 +37,10 @@ Every direct foundation model workspace in the core application (`main.py`) shar
 * Each workspace maintains a page-scoped `@me.stateclass` (stored in `state/` or the page module) that binds UI controls—model selectors, aspect ratios, reference media uploaders, and advanced parameter drawers—directly to Python event generators.
 * **Dynamic Model Capabilities:** Rather than hardcoding UI options, workspaces read declarative capability schemas from `config/` (`config/veo_models.py`, `config/gemini_image_models.py`, `config/lyria_models.py`, `config/gemini_tts.py`) to dynamically adapt available resolutions, durations, reference image limits, and grounding toggles whenever the user switches models.
 
-### 3. Vertex AI & Cloud AI API Dispatch
+### 3. Agent Platform & Cloud AI API Dispatch
 Depending on the model family, adapters in `models/` invoke one of three primary Google Cloud API patterns via `google.genai.Client` or `google-cloud-texttospeech`:
 1. **Unary `models.generate_content` / `models.predict`:** Used by Gemini Image Generation (Nano Banana), Gemini TTS, Gemini Writers Workshop, and Lyria 2 (`lyria-002`).
-2. **Vertex AI Interactions API (`client.interactions.create`):** Used by Gemini Omni (`gemini-omni-1.2-flash`) for multi-turn video generation and editing, and by Lyria 3 (`lyria-3-clip-preview`, `lyria-3-pro-preview`) for multimodal turn interactions and C2PA-signed media payloads.
+2. **Agent Platform Interactions API (`client.interactions.create`):** Used by Gemini Omni (`gemini-omni-1.2-flash`) for multi-turn video generation and editing, and by Lyria 3 (`lyria-3-clip-preview`, `lyria-3-pro-preview`) for multimodal turn interactions and C2PA-signed media payloads.
 3. **Asynchronous Long-Running Operations (`models.generate_videos`):** Used by Veo (`models/veo.py`) and the FastAPI `/api/veo/*` router (`routers/veo_router.py`), polling operation status until video bytes or GCS URIs are finalized.
 
 ### 4. Cloud Storage, `/media` Proxy, and Firestore Telemetry

@@ -18,7 +18,7 @@
 
 1. **Theme layer** (`assets/ui/studio.css`, `common/ui_theme.py`). Inject one stylesheet and the Google Sans font into every `@me.page`. Override the `--sys-*` palette in light and dark: calm graphite surfaces and one blue accent. No gradient text or glows. Also: one radius family, thin modern scrollbars, visible focus rings, 150–200 ms transitions, and `prefers-reduced-motion`.
 2. **Shell.** A cleaner side nav (grouped, labelled, clear active item, no gradient logo) and a page header with a one-line purpose. On a phone, the side nav becomes an off-canvas menu so the content gets the full width.
-3. **Home.** A short hero ("Google's generative media on Vertex AI: image, video, music, speech") and a grid of capability cards with video previews and a one-line description. Videos load lazily and play on hover. Cards are sized to use the width at 1440 and stack at 390.
+3. **Home.** A short hero ("Google's generative media on Gemini Enterprise Agent Platform: image, video, music, speech") and a grid of capability cards with video previews and a one-line description. Videos load lazily and play on hover. Cards are sized to use the width at 1440 and stack at 390.
 4. **Speed.**
    - Lazy-load the home videos (`preload="none"`, poster frame, play on hover or when visible).
    - Hide test and dev pages unless `SHOW_DEV_PAGES=true`.
@@ -47,7 +47,7 @@ Every leading studio pairs generation with a shot list or timeline, reusable cha
 
 **Guardrail.** Veo calls cost money, so cap shots and resolution for each demo film (config value).
 
-Phase 2 needs a GCP project to test against real Vertex AI. The code can be built with mocked tests first.
+Phase 2 needs a GCP project to test against real Agent Platform. The code can be built with mocked tests first.
 
 ## Built so far (2026-11-15)
 
@@ -107,7 +107,7 @@ Research: Gemini puts a removable type chip in the box and example prompts per t
 
 ## Needs the owner later
 
-- A GCP project with billing, for a real end-to-end test (Vertex AI, Firestore, GCS). Core has a pending `gcp` request. Until then, generation can't be tested. Only the UI is checked locally.
+- A GCP project with billing, for a real end-to-end test (Agent Platform, Firestore, GCS). Core has a pending `gcp` request. Until then, generation can't be tested. Only the UI is checked locally.
 
 ## Audit log
 

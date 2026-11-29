@@ -25,7 +25,7 @@ when Google changes a model price.
   the API.
 - The application uses Application Default Credentials/OAuth, never a service
   account key or API key.
-- A pricing provider discovers the relevant public Vertex AI service and its
+- A pricing provider discovers the relevant public Gemini Enterprise Agent Platform service and its
   SKUs, parses current token and media-unit rates, and caches the result for
   12 hours per process.
 - Usage events continue storing the exact response token counts. They also

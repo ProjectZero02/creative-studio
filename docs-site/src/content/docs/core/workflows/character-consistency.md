@@ -27,7 +27,7 @@ The **Character Consistency** workflow (`/character_consistency`) solves one of 
 
 ### Step 4: Prompt Combination & Multi-Candidate Scene Generation
 * `generate_scene_prompt()` merges the character description with the user's target **Scene Prompt**.
-* `generate_images()` invokes Vertex AI subject-conditioned image synthesis (`imagen-3.0-capability-001` with `SubjectReferenceImage` and `ControlReferenceImage` face-mesh conditioning, or Nano Banana) to generate **4 candidate scene images** (`1:1` square framing focused on character likeness).
+* `generate_images()` invokes Gemini Enterprise Agent Platform subject-conditioned image synthesis (`imagen-3.0-capability-001` with `SubjectReferenceImage` and `ControlReferenceImage` face-mesh conditioning, or Nano Banana) to generate **4 candidate scene images** (`1:1` square framing focused on character likeness).
 
 ### Step 5: Gemini Best-Likeness Selection (`select_best_image`)
 * `select_best_image()` passes the original reference photos, the generated candidate images, and the scene prompt to **Gemini** (`response_schema=BestImage`).

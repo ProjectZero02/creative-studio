@@ -87,8 +87,8 @@ class Default:
     # Gemini
     PROJECT_ID: str = os.environ.get("PROJECT_ID")
     LOCATION: str = os.environ.get("LOCATION", "us-central1")
-    # Centralized Vertex AI API version for all google-genai client inits.
-    # Defaults to "v1beta1" (the google-genai SDK default for Vertex AI) so the
+    # Centralized Agent Platform API version for all google-genai client inits.
+    # Defaults to "v1beta1" (the google-genai SDK default for Agent Platform) so the
     # effective behavior is unchanged; override via VERTEX_API_VERSION to switch
     # the API surface in one place.
     VERTEX_API_VERSION: str = os.environ.get("VERTEX_API_VERSION", "v1beta1")
@@ -401,7 +401,7 @@ class Default:
     STORY_VIDEO_MODEL: str = os.environ.get(
         "STORY_VIDEO_MODEL", os.environ.get("OMNI_MODEL_ID", "gemini-omni-1.2-flash")
     )
-    # Omni on Vertex returns up to 40 s per extension but reads only the last
+    # Omni on Agent Platform returns up to 40 s per extension but reads only the last
     # 30 s of its input, so a take keeps growing while it is at most
     # STORY_TAKE_CONTEXT_SECONDS long and stays within STORY_TAKE_MAX_SECONDS.
     # A one-take film is planned in takes of STORY_TAKE_CONTEXT_SECONDS, the

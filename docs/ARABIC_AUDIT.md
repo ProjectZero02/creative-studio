@@ -70,7 +70,7 @@ Final scan with `scripts/ui/arabic_scan.mjs` on 16 routes, at 1440 and 390 px, m
 - Walk-throughs covered menus, dialogs and mock generations in each studio, all Film Studio stages, and the demo steps that run locally.
 
 ## Still to do
-- **Check against live Vertex after deploy:**
+- **Check against live Gemini Enterprise Agent Platform after deploy:**
   - Live speaks Arabic and fills Arabic.
   - Veo and Lyria 2 work with the translation step.
   - The rewriter keeps Arabic.

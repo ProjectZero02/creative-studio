@@ -33,7 +33,7 @@ const WIDTHS = (args.widths || "1440,390").split(",").map(Number);
 
 // Names that stay in Latin script in Arabic (common/i18n.py docstring), units
 // and file formats.
-const ALLOW = new Set(("Nano Banana Gemini Omni Veo Lyria Chirp Vertex AI Google Cloud Imagen TTS HD MP4 MP3 WAV PNG " +
+const ALLOW = new Set(("Nano Banana Gemini Omni Veo Lyria Chirp Gemini Enterprise Agent Platform Google Cloud Imagen TTS HD MP4 MP3 WAV PNG " +
   "JPG JPEG GIF WEBP SVG PDF URL ID API GCS Flash Pro Lite Studio Creative GenMedia OK px fps kbps").split(/\s+/));
 
 function scanScript(allow) {

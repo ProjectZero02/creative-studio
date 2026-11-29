@@ -99,7 +99,7 @@ def test_gemini_nano_banana_21_capabilities() -> None:
     cfg = get_gemini_image_model_config("gemini-nano-banana-2.1")
     assert cfg is not None
     assert cfg.max_input_images == 14
-    # Validated on the default Vertex endpoint (spike 2026-10-06): no base_url.
+    # Validated on the default Agent Platform endpoint (spike 2026-10-06): no base_url.
     assert cfg.requires_base_url is False
     assert cfg.supports_search is True, "NB2.1 supports Google/image search grounding."
     assert cfg.supports_thinking is True
@@ -141,7 +141,7 @@ def test_generate_and_save_persists_exception_media_item(
         persisted_items.append(item)
 
     def fake_generate(**_kwargs: object) -> NoReturn:
-        msg = "Vertex quota exceeded"
+        msg = "Agent Platform quota exceeded"
         raise RuntimeError(msg)
 
     def fake_snackbar(state: page_mod.PageState, message: str) -> object:
@@ -172,10 +172,10 @@ def test_generate_and_save_persists_exception_media_item(
     assert item.user_email == "tester@example.com"
     assert item.source_images_gcs == ["gs://bucket/ref.png"]
     assert item.related_media_item_id == "prev-123"
-    assert item.error_message == "Vertex quota exceeded"
+    assert item.error_message == "Agent Platform quota exceeded"
     assert item.generation_time is not None
     assert item.generation_time >= 0
     assert fake_state.previous_media_item_id == "failed-item-456"
     assert fake_state.is_generating is False
     assert fake_state.generation_complete is True
-    assert "Vertex quota exceeded" in fake_state.snackbar_message
+    assert "Agent Platform quota exceeded" in fake_state.snackbar_message

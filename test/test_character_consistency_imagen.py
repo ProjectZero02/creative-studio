@@ -23,7 +23,7 @@ prompt-based Gemini Image (Nano Banana) adapter
 This module previously asserted the removed ``client.models.edit_image`` /
 ``SubjectReferenceImage`` mask contract. It now:
   * statically guards that the removed Imagen mask-edit contract is gone
-    (runs without any third-party deps or Vertex credentials); and
+    (runs without any third-party deps or Agent Platform credentials); and
   * unit-tests the two ported helpers with the Gemini adapter mocked (no live
     calls); and
   * keeps an opt-in ``integration`` test for the live Gemini image path.
@@ -99,7 +99,7 @@ def cc_module():
     """Imports the CC module or skips if third-party deps are unavailable.
 
     Importing ``models.character_consistency`` pulls in ``google.genai`` and
-    constructs (lazily, no network) a Vertex client. In environments without the
+    constructs (lazily, no network) an Agent Platform client. In environments without the
     installed dependencies (e.g. this sandbox) the import is skipped; the static
     guards above still run and the live integration test covers the wire path.
     """
@@ -234,7 +234,7 @@ def test_reframe_image_raises_when_adapter_returns_nothing(cc_module) -> None:
 def test_gemini_nano_banana_image_edit_live() -> None:
     """Live smoke test of the prompt-based Gemini (Nano Banana) image edit path.
 
-    Requires Vertex credentials + network (run post-merge as the CC edit-path
+    Requires Agent Platform credentials + network (run post-merge as the CC edit-path
     credentialed smoke test). Uploads a dummy reference image to GCS and asks the
     adapter to produce an image from a prompt + that reference.
     """

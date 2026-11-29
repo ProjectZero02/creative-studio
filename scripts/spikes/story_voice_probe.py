@@ -7,7 +7,7 @@ of back-to-back spoken scenes does. Prints each clip's interaction ID,
 length, repeated head (``clip_in``) and loudness, and saves the clips so
 you can listen for one consistent voice across them.
 
-This makes billable Vertex AI calls (about LINES x SECONDS of Omni output
+This makes billable Agent Platform calls (about LINES x SECONDS of Omni output
 video, plus the re-sent history as input). It refuses to run without --yes.
 
 Usage (from the repo root, with the app's environment, e.g. under

@@ -52,7 +52,7 @@ graph TD
 *   **5.2. Phase 1: Metaprompt Population Initialization**: How we seed the evolutionary process with diverse candidates.
 *   **5.3. Phase 2: LLM-Guided Prompt Augmentation**: The role of the metaprompt in transforming raw user intent into Veo-optimized prompts, leveraging `veo_guide.md`.
 *   **5.4. Phase 3: Multi-Objective Fitness Evaluation (LLM-as-a-Judge for Prompts)**:
-    *   **Automated Autorating via Vertex AI GenAI Eval Service**: This service is leveraged for robust, automated evaluation of text-based prompts and metaprompts. It employs LLMs (specifically Gemini) as "autoraters" to score and provide detailed explanations based on predefined metric templates (`veo_prompt_eval_templates`).
+    *   **Automated Autorating via Gemini Enterprise Agent Platform GenAI Eval Service**: This service is leveraged for robust, automated evaluation of text-based prompts and metaprompts. It employs LLMs (specifically Gemini) as "autoraters" to score and provide detailed explanations based on predefined metric templates (`veo_prompt_eval_templates`).
     *   **Key Metrics and Their Role**:
         *   **Instructional Efficacy of Metaprompts**: Pointwise evaluation of the metaprompt itself, assessing its clarity, completeness, and adherence to `veo_guide.md` principles as an instruction set.
         *   **Augmented Prompt Quality**: Pointwise evaluation of the prompts generated *by* the metaprompt, assessing their intrinsic quality, richness of detail, effective use of cinematic language, and overall suitability for Veo.
@@ -72,7 +72,7 @@ graph TD
 
 *   **5.7. Phase 6: Adaptive Selection & Intelligent Reproduction**:
     *   **Parent Selection**: High-performing metaprompts are selected based on their combined fitness scores.
-    *   **LLM-Based Judgment for Tie-Breaking**: When multiple metaprompts exhibit similar combined fitness scores, an LLM (Gemini) acts as a "judge" (`_get_selection_from_gemini`). This is a *custom Gemini call* with a specific prompt and schema, distinct from the Vertex AI Eval Service's pairwise prompt evaluation. This judge analyzes the detailed evaluation explanations (e.g., `augmented_prompt_explanation`, `intent_preservation_explanation`, `metaprompt_explanation`) and applies a predefined rubric to make a qualitative, nuanced selection of the most promising parents. This ensures that subtle qualitative advantages are captured and propagated.
+    *   **LLM-Based Judgment for Tie-Breaking**: When multiple metaprompts exhibit similar combined fitness scores, an LLM (Gemini) acts as a "judge" (`_get_selection_from_gemini`). This is a *custom Gemini call* with a specific prompt and schema, distinct from the Agent Platform Eval Service's pairwise prompt evaluation. This judge analyzes the detailed evaluation explanations (e.g., `augmented_prompt_explanation`, `intent_preservation_explanation`, `metaprompt_explanation`) and applies a predefined rubric to make a qualitative, nuanced selection of the most promising parents. This ensures that subtle qualitative advantages are captured and propagated.
     *   **Generative Operators Informed by Comprehensive Feedback**:
         *   **Mutation**: An LLM refines a parent metaprompt. The `mutation_prompt` explicitly incorporates the detailed evaluation explanations (e.g., "Augmented Prompt Feedback", "Intent Preservation Feedback", "Instructional Quality Feedback") *and the video evaluation feedback from the best parent* to guide the LLM in fixing identified weaknesses and enhancing strengths.
         *   **Crossover**: An LLM combines two parent metaprompts. The `crossover_prompt` also leverages these detailed evaluation explanations from both parents *and the video evaluation feedback from the best parent* to intelligently merge their best qualities, fostering the creation of superior hybrid metaprompts.
@@ -80,7 +80,7 @@ graph TD
 **6. Technical Innovations and Differentiators**
 *   **6.1. LLM-in-the-Loop Genetic Operations**: A novel approach to intelligent mutation, crossover, and judgment, moving beyond traditional symbolic GA operators.
 *   **6.2. Comprehensive Multi-Objective Fitness Function**: Tailored specifically for the complexities and multi-faceted nature of Veo prompts.
-*   **6.3. Integrated Evaluation Framework**: Seamless integration with Vertex AI GenAI Eval Service and direct Gemini API calls for robust, reliable, and scalable assessment.
+*   **6.3. Integrated Evaluation Framework**: Seamless integration with Agent Platform GenAI Eval Service and direct Gemini API calls for robust, reliable, and scalable assessment.
 *   **6.4. Closed-Loop Automation**: Minimizing manual intervention and accelerating iteration cycles for continuous improvement.
 
 **7. Strategic Impact and Future Directions**

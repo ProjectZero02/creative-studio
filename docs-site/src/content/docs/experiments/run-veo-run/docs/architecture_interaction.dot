@@ -26,8 +26,8 @@ digraph ArchitectureInteraction {
         style = dashed;
         color = "#888888";
         
-        VertexVeo [label="Vertex AI\n(Veo 3.1)", shape=hexagon, fillcolor="#fff0d0"];
-        VertexGemini [label="Vertex AI\n(Gemini 3)", shape=hexagon, fillcolor="#fff0d0"];
+        VertexVeo [label="Agent Platform\n(Veo 3.1)", shape=hexagon, fillcolor="#fff0d0"];
+        VertexGemini [label="Agent Platform\n(Gemini 3)", shape=hexagon, fillcolor="#fff0d0"];
         GCS [label="Cloud Storage\n(Buckets)", shape=cylinder, fillcolor="#fff0d0"];
     }
 

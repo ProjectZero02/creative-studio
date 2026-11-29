@@ -3,7 +3,7 @@ title: "Virtual Try-On (VTO)"
 description: "Photorealistic apparel try-on combining real or synthetic model portraits with product garments and Veo animation."
 ---
 
-The **Virtual Try-On (VTO)** workflow (`/vto`) provides a dedicated studio for Vertex AI's specialized Virtual Try-On model (`virtual-try-on-001` via `client.models.recontext_image`), paired with a synthetic **Virtual Model Generator** (`VirtualModelGenerator`) and one-click **Veo** video animation.
+The **Virtual Try-On (VTO)** workflow (`/vto`) provides a dedicated studio for Gemini Enterprise Agent Platform's specialized Virtual Try-On model (`virtual-try-on-001` via `client.models.recontext_image`), paired with a synthetic **Virtual Model Generator** (`VirtualModelGenerator`) and one-click **Veo** video animation.
 
 ![Virtual Try-On Workflow Architecture](../assets/diagrams/workflow-virtual-try-on-light.webp)
 
@@ -25,7 +25,7 @@ Users can provide the target person portrait (`person_image_gcs`) in three ways:
 ### Step 2: Product Garment Selection
 * Upload or select a product garment image (`product_image_gcs`)—such as a top, dress, jacket, or bottom—on a flat lay, mannequin, or model.
 
-### Step 3: Vertex AI VTO Synthesis (`models.recontext_image`)
+### Step 3: Agent Platform VTO Synthesis (`models.recontext_image`)
 * `generate_vto_image()` calls `client.models.recontext_image()` with `model=cfg.VTO_MODEL_ID` (`virtual-try-on-001`), passing:
   * `source=types.RecontextImageSource(person_image=..., product_images=[types.ProductImage(product_image=...)])`
   * `config=types.RecontextImageConfig(number_of_images=sample_count, base_steps=base_steps, safety_filter_level=..., person_generation=...)`

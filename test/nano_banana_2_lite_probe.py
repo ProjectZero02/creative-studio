@@ -32,7 +32,7 @@ MODEL_NAME = "gemini-3.1-flash-lite-image"
 
 @pytest.fixture(scope="module")
 def client() -> genai.Client:
-    """Initialize Vertex AI GenAI SDK Client."""
+    """Initialize Agent Platform GenAI SDK Client."""
     http_options = None
     if cfg.GEMINI_IMAGE_GEN_API_BASE_URL:
         http_options = {"base_url": cfg.GEMINI_IMAGE_GEN_API_BASE_URL}

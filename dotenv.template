@@ -9,10 +9,10 @@
 # 🌍 Core Infrastructure & Environment
 # ==============================================================================
 
-# [REQUIRED] The Google Cloud Project ID where resources (Vertex AI, Firestore, Storage) are located.
+# [REQUIRED] The Google Cloud Project ID where resources (Gemini Enterprise Agent Platform, Firestore, Storage) are located.
 PROJECT_ID=
 
-# [OPTIONAL] The default GCP region for most services (Vertex AI, etc.).
+# [OPTIONAL] The default GCP region for most services (Agent Platform, etc.).
 # Default: us-central1
 # LOCATION=us-central1
 # GEMINI_TTS_LOCATION=global

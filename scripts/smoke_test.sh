@@ -8,7 +8,7 @@
 #   2. The app boots under gunicorn/uvicorn in APP_ENV=local mode.
 #   3. GET /        -> 307 redirect to /home, which serves HTTP 200 (Mesop UI).
 #   4. GET /__login -> HTTP 200.
-#   5. (Optional, env-gated) one live Vertex gemini-3.5-flash generateContent
+#   5. (Optional, env-gated) one live Agent Platform gemini-3.5-flash generateContent
 #      call, only when a PROJECT_ID + working ADC are available.
 #
 # What this does NOT check: it is not the full test suite, not a deploy
@@ -16,7 +16,7 @@
 #
 # Usage:
 #   ./scripts/smoke_test.sh              # boot + UI check (recommended default)
-#   ./scripts/smoke_test.sh -l           # also run the live Vertex generation leg
+#   ./scripts/smoke_test.sh -l           # also run the live Agent Platform generation leg
 #   ./scripts/smoke_test.sh -p 8090      # use a different port
 #   ./scripts/smoke_test.sh -t 120       # wait up to 120s for boot
 #
@@ -24,8 +24,8 @@
 #   PROJECT_ID   Google Cloud project used by the app (falls back to
 #                `gcloud config get-value project`, else a local placeholder).
 #   PORT         Port to bind (default: 8080). Overridden by -p.
-#   LIVE_CHECK   Set to 1 to enable the live Vertex leg (same as -l).
-#   GEMINI_LOCATION  Vertex location for the live leg (default: global; the
+#   LIVE_CHECK   Set to 1 to enable the live Agent Platform leg (same as -l).
+#   GEMINI_LOCATION  Agent Platform location for the live leg (default: global; the
 #                gemini-3.x flash family is global-only). Matches the app env of
 #                the same name. Set a region like us-central1 only if you
 #                override the model to a regional one.
@@ -55,7 +55,7 @@ while getopts "p:t:lh" opt; do
       echo "Usage: $0 [-p PORT] [-t BOOT_TIMEOUT_SECS] [-l]"
       echo "  -p PORT   Port to bind the app (default: 8080)"
       echo "  -t SECS   Seconds to wait for the app to boot (default: 90)"
-      echo "  -l        Also run the optional live Vertex generateContent leg"
+      echo "  -l        Also run the optional live Agent Platform generateContent leg"
       exit 0
       ;;
     \?)
@@ -185,11 +185,11 @@ if [ "${login_code}" != "200" ]; then
 fi
 echo "     ✅ GET /__login -> ${login_code}"
 
-# --- Optional: live Vertex generateContent leg -----------------------------
+# --- Optional: live Agent Platform generateContent leg -----------------------------
 LIVE_RESULT="skipped"
 if [ "${LIVE_CHECK}" = "1" ]; then
   echo ""
-  echo "🧪 (optional) Live Vertex gemini-3.5-flash generateContent leg..."
+  echo "🧪 (optional) Live Agent Platform gemini-3.5-flash generateContent leg..."
   if [ "${PROJECT_ID}" = "local-smoke-test" ]; then
     echo "     ⏭️  Skipped: no real PROJECT_ID available."
   elif ! command -v gcloud >/dev/null 2>&1; then
@@ -226,7 +226,7 @@ if [ "${LIVE_CHECK}" = "1" ]; then
   fi
 else
   echo ""
-  echo "🧪 (optional) Live Vertex leg not requested (pass -l or LIVE_CHECK=1 to enable)."
+  echo "🧪 (optional) Live Agent Platform leg not requested (pass -l or LIVE_CHECK=1 to enable)."
 fi
 
 # --- Summary ---------------------------------------------------------------

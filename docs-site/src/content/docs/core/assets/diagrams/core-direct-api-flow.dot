@@ -23,7 +23,7 @@ digraph core_direct_api_flow {
   }
 
   subgraph cluster_vertex {
-    label = "Vertex AI / Cloud AI APIs";
+    label = "Agent Platform / Cloud AI APIs";
     genai [label="generate_content\n& predict", class="agent-blue code"];
     inter [label="Interactions API\ninteractions.create", class="agent-teal code"];
     lro   [label="Async LRO\ngenerate_videos", class="agent-violet code"];

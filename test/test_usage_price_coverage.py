@@ -121,7 +121,7 @@ def test_catalog_load_flags_missing_skus_and_price_changes(monkeypatch):
         pricing, "_fetch_catalog_skus", lambda service=None: skus.get(service, [])
     )
     pricing.clear_price_cache()
-    pricing.estimate_details("lyria-002", {"sample_count": 1})  # loads Vertex
+    pricing.estimate_details("lyria-002", {"sample_count": 1})  # loads Agent Platform
     drift = {d["sku"]: d for d in pricing.price_drift()}
     lyria3 = drift["Lyria 3 Audio Ouptut - Predictions"]
     assert lyria3["issue"] == "price" and lyria3["book"] == pytest.approx(0.08)

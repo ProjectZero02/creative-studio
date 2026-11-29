@@ -1182,7 +1182,7 @@ def test_render_records_the_set_version(mock_backend, stores):
 
 
 def _lookalike_backend(monkeypatch, set_store, replies):
-    """A Vertex backend whose Omni calls answer from `replies` in order (an
+    """An Agent Platform backend whose Omni calls answer from `replies` in order (an
     exception is raised); returns (backend, story, sent requests)."""
     import models.omni as omni
 

@@ -13,7 +13,7 @@ description: "Sequential multi-garment Virtual Try-On with Gemini visual critic 
 | :--- | :--- | :--- |
 | **Mesop Page & UI** | `pages/shop_the_look.py`, `components/shop_the_look/` | Interactive catalog & model selector, CSV catalog uploader, progress stepper, step-by-step VTO progression viewer, and final look showcase. |
 | **Workflow Handlers** | `models/shop_the_look_handlers.py` (`on_click_generate_look`, `vto_Progression`, `on_click_veo`) | Orchestrates the sequential try-on loop, critic retry cycle, and Veo runway generation. |
-| **Models & Critic Logic** | `models/shop_the_look_workflow.py`, `models/shop_the_look_models.py` (`CatalogRecord`, `ModelRecord`, `Critic`, `FinalCritic`) | Firestore catalog hydration, Gemini garment description & ordering, Vertex AI VTO calls (`virtual-try-on-001`), `select_best_image`, and `final_image_critic`. |
+| **Models & Critic Logic** | `models/shop_the_look_workflow.py`, `models/shop_the_look_models.py` (`CatalogRecord`, `ModelRecord`, `Critic`, `FinalCritic`) | Firestore catalog hydration, Gemini garment description & ordering, Gemini Enterprise Agent Platform VTO calls (`virtual-try-on-001`), `select_best_image`, and `final_image_critic`. |
 
 ## Step-by-Step Pipeline
 
@@ -26,7 +26,7 @@ description: "Sequential multi-garment Virtual Try-On with Gemini visual critic 
 
 ### Step 3: Sequential Garment Try-On Loop + Gemini Best-Sample Judge
 For each garment in `try_on_order`:
-1. **Parallel VTO Sampling (`generate_vto_image`):** Invokes Vertex AI Virtual Try-On (`virtual-try-on-001`) using the current model image (`current_model_image`) and the target garment image (`item.item_image`), generating $N$ candidate try-on samples (`sample_count`, default `3`).
+1. **Parallel VTO Sampling (`generate_vto_image`):** Invokes Agent Platform Virtual Try-On (`virtual-try-on-001`) using the current model image (`current_model_image`) and the target garment image (`item.item_image`), generating $N$ candidate try-on samples (`sample_count`, default `3`).
 2. **Gemini Garment Judge (`select_best_image`):** Sends the original garment image and all $N$ VTO candidates to Gemini with `response_schema=Critic`. Gemini evaluates pattern fidelity, fit, and artifact absence, returning the index (`best_image`) of the most faithful sample, which becomes `current_model_image` for the next garment in the sequence.
 
 ### Step 4: Full-Look Critic Verification & Automated Retry (`final_image_critic`)
