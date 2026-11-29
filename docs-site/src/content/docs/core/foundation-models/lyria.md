@@ -12,7 +12,7 @@ The **Lyria** workspace (`/lyria`) enables creators to generate original instrum
 | Layer | File Path | Responsibility |
 | :--- | :--- | :--- |
 | **Mesop Page & State** | `pages/lyria.py` (`PageState`) | Model selector, prompt/negative-prompt/lyrics inputs, image-to-music uploader, audio player, and C2PA provenance badge. |
-| **Model Adapter** | `models/lyria.py` (`generate_music_with_lyria`) | Dual-path dispatcher routing Lyria 2 to the Vertex AI Prediction endpoint (`aiplatform.gapic.PredictionServiceClient`) and Lyria 3 to the `google-genai` Interactions API (`client.interactions.create`). |
+| **Model Adapter** | `models/lyria.py` (`generate_music_with_lyria`) | Dual-path dispatcher routing Lyria 2 to the Gemini Enterprise Agent Platform Prediction endpoint (`aiplatform.gapic.PredictionServiceClient`) and Lyria 3 to the `google-genai` Interactions API (`client.interactions.create`). |
 | **Model Registry** | `config/lyria_models.py` (`LYRIA_MODELS`, `LyriaModelConfig`) | Declares per-model capabilities (`supports_lyrics`, `supports_negative_prompt`, `supports_seed`, `supports_sample_count`, `supports_image_input`, `supports_c2pa`, and output `mime_type`). |
 
 ## Model Capabilities Matrix (`config/lyria_models.py`)
@@ -21,13 +21,13 @@ The Music page preselects Lyria 3 Pro, the newest Lyria. Set `LYRIA_DEFAULT_MODE
 
 | Display Name | Model ID | API Backend | Output Format | Custom Lyrics | Image Conditioning | Negative Prompt / Seed / Batch | C2PA Provenance |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| **Lyria 2** | `lyria-002` | Vertex AI `predict` | `audio/wav` (30s) | No | No | Yes (`seed` or `sample_count` 1–4) | No |
+| **Lyria 2** | `lyria-002` | Agent Platform `predict` | `audio/wav` (30s) | No | No | Yes (`seed` or `sample_count` 1–4) | No |
 | **Lyria 3 Clip (Preview)** | `lyria-3-clip-preview` | Interactions API (`v1beta1`) | `audio/mpeg` (30s MP3) | Yes | Yes | No | Yes |
 | **Lyria 3 Pro (Preview, default)** | `lyria-3-pro-preview` | Interactions API (`v1beta1`) | `audio/mpeg` (Full-length MP3) | Yes | Yes | No | Yes |
 
 ## Dual-Engine Execution Flow (`models/lyria.py`)
 
-### Path A: Lyria 2 (`lyria-002`) via Vertex AI `predict`
+### Path A: Lyria 2 (`lyria-002`) via Agent Platform `predict`
 1. **Payload Assembly:** Combines `prompt`, optional `negative_prompt`, and either a deterministic `seed` or `sample_count` (mutually exclusive) into a protobuf `Value` instance.
 2. **Prediction Call:** Invokes `PredictionServiceClient.predict()` against `projects/{PROJECT_ID}/locations/{LYRIA_LOCATION}/publishers/google/models/lyria-002`.
 3. **Storage:** Decodes each base64 `bytesBase64Encoded` WAV prediction and uploads it to `gs://<MEDIA_BUCKET>` via `store_to_gcs()`.

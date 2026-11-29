@@ -9,7 +9,7 @@ title: "Virtual Try-On with Generative AI"
 
 This notebook demonstrates the use of a generative AI model for **Virtual Try-On**, allowing users to visualize various outfits on a given person image.
 
-The solution leverages **Google Cloud Vertex AI Prediction API** and a pre-trained model to simulate how different outfits would appear when virtually worn. It includes both the code for inference and visual display of results in a Jupyter notebook.
+The solution leverages **Gemini Enterprise Agent Platform Prediction API** and a pre-trained model to simulate how different outfits would appear when virtually worn. It includes both the code for inference and visual display of results in a Jupyter notebook.
 
 ## Features
 

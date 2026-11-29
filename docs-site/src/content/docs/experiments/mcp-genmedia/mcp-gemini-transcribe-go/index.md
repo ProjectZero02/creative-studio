@@ -2,7 +2,7 @@
 title: "`mcp-gemini-transcribe-go` MCP Server"
 ---
 
-This server provides synchronous speech-to-text transcription using Google's **Gemini 3.5 Transcribe** model (`gemini-3.5-transcribe-preview`) via the Vertex `genai` client.
+This server provides synchronous speech-to-text transcription using Google's **Gemini 3.5 Transcribe** model (`gemini-3.5-transcribe-preview`) via the Gemini Enterprise Agent Platform `genai` client.
 
 It is the single-purpose, standalone sibling of the `gemini_transcribe` tool that is also bundled into the all-in-one [`mcp-gemini-go`](../mcp-gemini-go/) server. Both share the exact same implementation via `mcp-common`, so their behavior can never drift — use this standalone server when you only need transcription and want a minimal surface.
 

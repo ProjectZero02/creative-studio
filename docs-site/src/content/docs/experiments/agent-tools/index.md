@@ -71,7 +71,7 @@ does a `go build` + `tools/list` liveness check and never produces media.
 
 `mcp-common` is a shared library, not a server, and is skipped.
 `mcp-imagen-go` is **intentionally not covered**: Imagen models were shut down
-across Google (including Vertex AI) on 2026-08-17 and return HTTP 404.
+across Google (including Gemini Enterprise Agent Platform) on 2026-08-17 and return HTTP 404.
 
 ### Requirements
 

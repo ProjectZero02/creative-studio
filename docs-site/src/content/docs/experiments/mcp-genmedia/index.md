@@ -73,7 +73,7 @@ The servers are configured primarily through environment variables. Key variable
 *   **Gemini TTS** Synthesize high-quality audio from text.
 *   **Gemini Transcribe:** Transcribe pre-recorded audio to text (synchronous Gemini 3.5 Transcribe). Available both as the `gemini_transcribe` tool on the Gemini server and as the standalone `mcp-gemini-transcribe-go` server.
 *   **Veo:** Create videos from text or images.
-*   **Gemini Omni:** Generate video (with optional embedded audio) from a text prompt, optionally conditioned on input images and/or videos, via the Vertex Interactions API.
+*   **Gemini Omni:** Generate video (with optional embedded audio) from a text prompt, optionally conditioned on input images and/or videos, via the Gemini Enterprise Agent Platform Interactions API.
 *   **Lyria:** Generate music from text prompts.
 *   **Chirp 3 HD:** Synthesize high-quality audio from text.
 *   **Imagen:** Generate and edit images from text prompts.
@@ -101,7 +101,7 @@ consistently to the inline response, the local `output_directory`, and GCS.
     generation order).
 *   **Collisions overwrite with a warning** (re-running the same name is
     idempotent), and **path traversal is sanitized** to a single safe name.
-*   **Imagen & Veo** let the Vertex API name objects (`sample_*`) and then rename
+*   **Imagen & Veo** let the Agent Platform API name objects (`sample_*`) and then rename
     them to `output_filename`; on success no `sample_*` originals remain.
 
 **Deprecated legacy aliases** (still accepted; prefer `output_filename`, no

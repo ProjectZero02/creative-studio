@@ -572,7 +572,7 @@ precheck_6_datastore() {
 precheck_7_aiplatform() {
   if [[ "${GCLOUD_OK}" -eq 0 ]]; then skip "#7" "runtime SA aiplatform.user" "unauthenticated"; return; fi
   if has_project_role "${SERVICE_ACCOUNT_EMAIL}" "roles/aiplatform.user"; then
-    pass "#7" "runtime SA aiplatform.user" "Vertex generation access present"
+    pass "#7" "runtime SA aiplatform.user" "Agent Platform generation access present"
   else
     block "#7" "runtime SA aiplatform.user" "missing roles/aiplatform.user"
   fi
@@ -908,13 +908,13 @@ precheck_19_secrets() {
   fi
 }
 
-# #20 Vertex AI service agent present (WARN, §4.2)
+# #20 Agent Platform service agent present (WARN, §4.2)
 precheck_20_vertex_agent() {
-  if [[ "${GCLOUD_OK}" -eq 0 ]]; then skip "#20" "Vertex AI service agent" "unauthenticated"; return; fi
+  if [[ "${GCLOUD_OK}" -eq 0 ]]; then skip "#20" "Agent Platform service agent" "unauthenticated"; return; fi
   if _role_present "roles/aiplatform.serviceAgent" gcloud projects get-iam-policy "${PROJECT}"; then
-    pass "#20" "Vertex AI service agent" "roles/aiplatform.serviceAgent present"
+    pass "#20" "Agent Platform service agent" "roles/aiplatform.serviceAgent present"
   else
-    warn "#20" "Vertex AI service agent" "not found — normally TF/auto-provisioned; some Vertex features may fail"
+    warn "#20" "Agent Platform service agent" "not found — normally TF/auto-provisioned; some Agent Platform features may fail"
   fi
 }
 

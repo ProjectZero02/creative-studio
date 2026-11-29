@@ -133,7 +133,7 @@ export SA_ID=${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com
 # create a service account
 gcloud iam service-accounts create $SA_NAME --description $DESC --display-name $SA_NAME
 
-# assign vertex and cloud run roles
+# assign Agent Platform and Cloud Run roles
 gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:${SA_ID}" --role "roles/aiplatform.user" 
 gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:${SA_ID}" --role "roles/run.invoker"
 gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:${SA_ID}" --role "roles/storage.objectCreator"
@@ -184,7 +184,7 @@ export SA_ID=${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com
 # create a service account
 gcloud iam service-accounts create $SA_NAME --description $DESC --display-name $SA_NAME
 
-# assign vertex and cloud run roles
+# assign Agent Platform and Cloud Run roles
 gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:${SA_ID}" --role "roles/aiplatform.user" 
 gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:${SA_ID}" --role "roles/run.invoker"
 gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:${SA_ID}" --role "roles/storage.objectCreator"

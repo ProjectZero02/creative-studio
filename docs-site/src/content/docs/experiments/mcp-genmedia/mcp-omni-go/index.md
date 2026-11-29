@@ -2,9 +2,9 @@
 title: "MCP Omni Server"
 ---
 
-This tool provides video generation (with optional embedded audio) using Google's Gemini Omni model (`gemini-omni-1.2-flash`) via the **Vertex Interactions API**. It is one of the MCP tools for Google Cloud Genmedia services, acting as an MCP server component to allow LLMs and other MCP clients to generate videos from a text prompt, optionally conditioned on input images and/or videos.
+This tool provides video generation (with optional embedded audio) using Google's Gemini Omni model (`gemini-omni-1.2-flash`) via the **Gemini Enterprise Agent Platform Interactions API**. It is one of the MCP tools for Google Cloud Genmedia services, acting as an MCP server component to allow LLMs and other MCP clients to generate videos from a text prompt, optionally conditioned on input images and/or videos.
 
-Unlike the other genmedia servers (which use the Vertex `genai` client), Omni is reachable only through the Interactions API, so this server calls the shared `common.GenerateOmniVideo` helper (which owns the Interactions client) rather than a `genai.Client`. The Interactions endpoint is **global-only**: `LOCATION` defaults to `global` and the API call is always made against the `global` endpoint.
+Unlike the other genmedia servers (which use the Agent Platform `genai` client), Omni is reachable only through the Interactions API, so this server calls the shared `common.GenerateOmniVideo` helper (which owns the Interactions client) rather than a `genai.Client`. The Interactions endpoint is **global-only**: `LOCATION` defaults to `global` and the API call is always made against the `global` endpoint.
 
 ## MCP Tool Definitions
 
@@ -12,7 +12,7 @@ The server exposes the following tool:
 
 ### 1. `omni_video_generation`
 
-*   **Description**: Generates video (with optional embedded audio) from a text prompt, optionally conditioned on input images and/or videos, using Google's Gemini Omni model via the Vertex Interactions API. Returns MP4(s) saved locally and/or to GCS.
+*   **Description**: Generates video (with optional embedded audio) from a text prompt, optionally conditioned on input images and/or videos, using Google's Gemini Omni model via the Agent Platform Interactions API. Returns MP4(s) saved locally and/or to GCS.
 *   **Handler**: `omniVideoGenerationHandler`
 *   **Parameters**:
     *   `prompt` (string, required except for `task=upscale`): The text prompt describing the video to generate, edit, or how to extend an input video. `task=upscale` is video-only and must not include a prompt.
@@ -37,7 +37,7 @@ Per the [Google Cloud Gemini Omni 1.1 Flash documentation](https://docs.cloud.go
 | Specification | Details |
 | :--- | :--- |
 | **Model ID** | `gemini-omni-1.2-flash` (default); `gemini-omni-1.1-flash-preview` remains selectable |
-| **API & Endpoint** | Vertex Interactions API (`global` location) |
+| **API & Endpoint** | Agent Platform Interactions API (`global` location) |
 | **Modalities** | Text (input & output), Image (input only), Video (input & output, with embedded speech, music, and sound effects) |
 | **Token Limits** | Max input: `131,072` tokens · Max output: `57,920` tokens |
 | **Supported Capabilities** | Thinking, Text-to-Video, Image-to-Video, Reference-to-Video, First/Last Frame Video, Sound Generation (speech, music, SFX), Video Editing, Video Extension, Video Upscale (1.2), Content Credentials (C2PA) |
@@ -63,7 +63,7 @@ rejects together with a video task.
 
 ## Authentication
 
-This server uses **Application Default Credentials (ADC)** to authenticate to the Vertex Interactions API — run `gcloud auth application-default login` locally, or rely on the attached service account when running on Google Cloud. The Interactions API is invoked against the **`global`** location only; per-region overrides do not apply to the Interactions call itself.
+This server uses **Application Default Credentials (ADC)** to authenticate to the Agent Platform Interactions API — run `gcloud auth application-default login` locally, or rely on the attached service account when running on Google Cloud. The Interactions API is invoked against the **`global`** location only; per-region overrides do not apply to the Interactions call itself.
 
 ## Environment Variable Configuration
 

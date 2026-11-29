@@ -1119,13 +1119,13 @@ def test_scenario_prompt_asks_for_the_speakers_gender():
 
 
 # ---------------------------------------------------------------------------
-# Gemini Omni clips (request shapes, mocked: no Vertex calls)
+# Gemini Omni clips (request shapes, mocked: no Agent Platform calls)
 # ---------------------------------------------------------------------------
 
 
 @pytest.fixture
 def omni_calls(monkeypatch):
-    """Capture every Omni request the Vertex backend sends."""
+    """Capture every Omni request the Agent Platform backend sends."""
     import models.omni
 
     calls = []

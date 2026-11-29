@@ -16,7 +16,7 @@ digraph foundation_lyria {
   route [label="Model version?", class="decision"];
 
   subgraph cluster_models {
-    label = "Vertex AI Lyria backend (models/lyria.py)";
+    label = "Agent Platform Lyria backend (models/lyria.py)";
     class = "accent";
     lyria3 [label="Lyria 3 Clip / Pro\ninteractions.create", class="primary code"];
     lyria2 [label="Lyria 2\nendpoint.predict", class="agent-teal code"];

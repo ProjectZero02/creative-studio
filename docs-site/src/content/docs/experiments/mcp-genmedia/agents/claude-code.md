@@ -61,7 +61,7 @@ Run `claude mcp list` to show the servers with a connection status. Add the rema
 
 ## Authentication
 
-The genmedia MCP servers call Vertex AI from the server process, so each needs Google Cloud Application Default Credentials (ADC) and a project ID in its environment:
+The genmedia MCP servers call Gemini Enterprise Agent Platform from the server process, so each needs Google Cloud Application Default Credentials (ADC) and a project ID in its environment:
 
 ```bash
 gcloud auth application-default login

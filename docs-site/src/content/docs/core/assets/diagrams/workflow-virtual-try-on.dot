@@ -15,7 +15,7 @@ digraph workflow_virtual_try_on {
   }
 
   subgraph cluster_vto {
-    label = "2. Vertex AI VTO (models/vto.py)";
+    label = "2. Agent Platform VTO (models/vto.py)";
     class = "accent";
     recontext [label="recontext_image\nvto-1 diffusion", class="primary code"];
   }

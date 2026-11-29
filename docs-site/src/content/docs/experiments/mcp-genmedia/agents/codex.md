@@ -39,7 +39,7 @@ Codex's default per-tool timeout is 60s and its server startup timeout is 10s. F
 
 ## Authentication
 
-The genmedia MCP servers call Vertex AI from the server process, so each needs Google Cloud Application Default Credentials (ADC) and a project ID in its environment:
+The genmedia MCP servers call Gemini Enterprise Agent Platform from the server process, so each needs Google Cloud Application Default Credentials (ADC) and a project ID in its environment:
 
 ```bash
 gcloud auth application-default login

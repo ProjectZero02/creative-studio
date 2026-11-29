@@ -25,7 +25,7 @@ Omni's extend returns the whole video so far plus the new seconds. Clip 3 is one
 
 `Story.continues_take` (`story_models.py`) extends only while `take + next ≤ STORY_TAKE_MAX_SECONDS` (30, `src/config/default.py`). 24 + 8 = 32, so shot 4 became a fresh clip animated from its own painted frame, in a different-looking venue. Continuous takes also only run when both shots are "spoken on camera" (`_spoken_pair`).
 
-Omni on Vertex actually returns up to 40 s per extension and only reads the last 30 s of the input ([Vertex extend doc](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/video/extend-a-veo-video)). So a single file can hold up to about 40 s. Longer takes need rolling extension (section 3, item A3).
+Omni on Gemini Enterprise Agent Platform actually returns up to 40 s per extension and only reads the last 30 s of the input ([Agent Platform extend doc](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/video/extend-a-veo-video)). So a single file can hold up to about 40 s. Longer takes need rolling extension (section 3, item A3).
 
 ### Cause 3: prompts pull the camera in different directions
 
@@ -60,7 +60,7 @@ Google's prompt guidance ([Veo prompting guide](https://cloud.google.com/blog/pr
 - Layout: cinematography + subject + action + context + style; audio as quoted dialogue, `SFX:`, `Ambient noise:`; optional timestamped beats.
 - Omni may cut on its own: say "single continuous shot, no scene cuts".
 - No negative-prompt field: put negatives in the text.
-- Re-state set and subject in every extension, and pass the same reference images (Omni Flash on Vertex: up to 2).
+- Re-state set and subject in every extension, and pass the same reference images (Omni Flash on Agent Platform: up to 2).
 - Keep dialogue near the end of each part if speech must continue across an extension.
 
 Note: "we may be over-complicating it" is partly right. Most of the cuts come from our own stitching and per-shot keyframes, not from the model. v4 removes machinery for continuous takes rather than adding it.

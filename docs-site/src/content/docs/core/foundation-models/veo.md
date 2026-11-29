@@ -3,7 +3,7 @@ title: "Veo Video Generation"
 description: "High-definition video generation, frame interpolation, reference-to-video conditioning, and clip extension with Veo 2, 3, and 3.1."
 ---
 
-The **Veo** workspace (`/veo`) is GenMedia Creative Studio's flagship video synthesis environment. It exposes all capabilities of the Vertex AI Veo model family (`veo-2.0`, `veo-3.0`, and `veo-3.1`) through a capability-driven UI backed by asynchronous Long-Running Operation (LRO) polling and an async FastAPI router. A **Try Gemini Omni** banner (`components/omni_hint/omni_hint.py`) at the top of the page links to the [Gemini Omni](/genmedia-creative-studio/core/foundation-models/gemini-omni/) workspace, which is the recommended starting point for new video work.
+The **Veo** workspace (`/veo`) is GenMedia Creative Studio's flagship video synthesis environment. It exposes all capabilities of the Gemini Enterprise Agent Platform Veo model family (`veo-2.0`, `veo-3.0`, and `veo-3.1`) through a capability-driven UI backed by asynchronous Long-Running Operation (LRO) polling and an async FastAPI router. A **Try Gemini Omni** banner (`components/omni_hint/omni_hint.py`) at the top of the page links to the [Gemini Omni](/genmedia-creative-studio/core/foundation-models/gemini-omni/) workspace, which is the recommended starting point for new video work.
 
 ![Veo Interaction Architecture](../assets/diagrams/foundation-veo-light.webp)
 
@@ -40,7 +40,7 @@ The workspace adapts its upload slots and parameter constraints dynamically base
 ## Generation & LRO Polling Lifecycle
 
 1. **Request Validation (`VideoGenerationRequest`):** Validates prompt presence, resolution (`720p`/`1080p`/`4k`), aspect ratio (`16:9` or `9:16`), video count (`1`–`4`), `person_generation` policy, deterministic `seed`, and optional `enhance_prompt` / `generate_audio` flags against the selected `VeoModelConfig`.
-2. **Vertex AI LRO Submission:** `models/veo.py` constructs a `types.GenerateVideosConfig` with `output_gcs_uri=cfg.VIDEO_BUCKET` and invokes `client.models.generate_videos(model=..., prompt=..., image=..., video=..., config=...)`.
+2. **Agent Platform LRO Submission:** `models/veo.py` constructs a `types.GenerateVideosConfig` with `output_gcs_uri=cfg.VIDEO_BUCKET` and invokes `client.models.generate_videos(model=..., prompt=..., image=..., video=..., config=...)`.
 3. **Polling Loop:** The adapter polls `client.operations.get(operation)` every 10 seconds until `operation.done` is `True`.
 4. **Post-Processing & Provenance:**
    * If the API returns inline `video_bytes` instead of a `gs://` URI, `models/veo.py` uploads the MP4 bytes directly to `cfg.VIDEO_BUCKET`.

@@ -75,7 +75,7 @@ def test_arabic_values_are_arabic_or_names():
 
 
 def test_product_names_stay_latin():
-    for name in ("Nano Banana", "Gemini Omni", "Veo", "Vertex AI", "Google Cloud"):
+    for name in ("Nano Banana", "Gemini Omni", "Veo", "Agent Platform", "Google Cloud"):
         en_hits = [k for k, v in i18n.EN.items() if name in v]
         for key in en_hits:
             assert name in i18n.AR.get(key, name), f"{key} lost {name!r}"

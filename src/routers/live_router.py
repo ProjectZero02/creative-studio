@@ -13,7 +13,7 @@
 # limitations under the License.
 """WebSocket bridge between the browser and a Gemini Live session.
 
-The browser cannot call Vertex AI directly (Live ephemeral tokens are Developer
+The browser cannot call Agent Platform directly (Live ephemeral tokens are Developer
 API only), so this route holds the Live session with the app's own Google
 Cloud credentials and relays:
 
@@ -151,7 +151,7 @@ def add_live_usage(totals: dict, meta) -> None:
 
 
 def _genai_client():
-    """Vertex AI with the app's own credentials (ADC / Cloud Run service account)."""
+    """Agent Platform with the app's own credentials (ADC / Cloud Run service account)."""
     from google import genai
 
     client = genai.Client(

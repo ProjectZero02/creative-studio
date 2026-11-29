@@ -25,7 +25,7 @@ Three ways to get text:
   few patterns for strings that embed a model name ("Sending to Veo").
 
 Product and model names stay in Latin script in Arabic (Nano Banana, Gemini
-Omni, Veo, Lyria, Chirp, Vertex AI, Google Cloud).
+Omni, Veo, Lyria, Chirp, Agent Platform, Google Cloud).
 """
 
 from __future__ import annotations

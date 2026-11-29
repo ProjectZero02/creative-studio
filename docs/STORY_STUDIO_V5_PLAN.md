@@ -74,7 +74,7 @@ So the core fix is mostly planning and prompts. It needs no new data model:
   - a chain is at most **30 s**;
   - an extension reads the **last 10 s**;
   - 360p, 720p, 1080p and 4K.
-  - Our Vertex run made a 32 s chain, so Vertex may allow more, but we stay at
+  - Our Gemini Enterprise Agent Platform run made a 32 s chain, so Agent Platform may allow more, but we stay at
     30.
 - Extensions on our live path are **chat follow-ups**, using
   `previous_interaction_id`:
@@ -89,7 +89,7 @@ So the core fix is mostly planning and prompts. It needs no new data model:
 - Price: on the Gemini API list, 360p is about $0.023/s and 720p about $0.07/s
   ([Gemini API pricing](https://aistudio.google.com/docs/pricing)). Our
   blueprint assumes $0.40/s. The Usage page (billing catalog, PR #40) will tell
-  us the real Vertex rate.
+  us the real Agent Platform rate.
 
 ## M1: prove continuity (first milestone)
 

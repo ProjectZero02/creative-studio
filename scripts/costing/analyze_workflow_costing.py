@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """n-Day Creator Workflow Session & Unit Costing Analysis Script
-Vertex AI Creative Studio
+GenMedia Creative Studio
 
 This tool inspects generation logs, segments events into 30-minute creator sessions,
 classifies sessions into 6 core workflow archetypes, and computes unit cost metrics
@@ -463,7 +463,7 @@ def generate_markdown_report(
 
     md_content = f"""# {days}-Day Creator Workflow Session & Unit Costing Analysis
 
-**Target Application:** Vertex AI Creative Studio (`genmedia-veo2` / Deployed as `{cloud_run_service}`)
+**Target Application:** GenMedia Creative Studio (`genmedia-veo2` / Deployed as `{cloud_run_service}`)
 **Google Cloud Project ID:** `{project_id}`
 **Cloud Run Service:** `{cloud_run_service}`
 **Analysis Period:** Last {days} Days ({cutoff_str} to {end_str})
@@ -487,7 +487,7 @@ Using standard benchmark cloud unit rates for multi-modal AI generation, total g
 
 ## Benchmark Reference Rate Sheet
 
-The costing engine applies the following standardized rate card based on Google Cloud Vertex AI & GenMedia infrastructure pricing:
+The costing engine applies the following standardized rate card based on Agent Platform & GenMedia infrastructure pricing:
 
 | Resource Type | Model / Provider | Unit Basis | Benchmark Rate | Standard Unit Example |
 | :--- | :--- | :--- | :--- | :--- |

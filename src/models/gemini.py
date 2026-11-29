@@ -651,7 +651,7 @@ def image_critique(original_prompt: str, img_uris: list[str]) -> str:
     # For a single user message with multiple parts:
     contents_payload = prompt_parts
 
-    # The telemetry.tool_context_manager is from the Vertex AI SDK,
+    # The telemetry.tool_context_manager is from the Agent Platform SDK,
     # client here is from google-genai, so this context manager might not apply or could cause issues.
     # If it's not needed or causes errors, it should be removed.
     # Assuming it's a no-op or handled if telemetry is not configured for google-genai.

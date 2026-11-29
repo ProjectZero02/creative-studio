@@ -3,7 +3,7 @@ title: "Gemini Text-to-Speech (TTS)"
 description: "Expressive single- and multi-speaker speech synthesis with natural-language style direction, inline vocal tags, and acoustic telemetry."
 ---
 
-The **Gemini TTS** workspace (`/gemini-tts`) enables expressive voice acting, multi-speaker dialogue synthesis, and objective acoustic quality analysis using the Vertex AI Gemini TTS model family (`gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts`, `gemini-2.5-flash-tts`, and `gemini-2.5-pro-tts`).
+The **Gemini TTS** workspace (`/gemini-tts`) enables expressive voice acting, multi-speaker dialogue synthesis, and objective acoustic quality analysis using the Gemini Enterprise Agent Platform Gemini TTS model family (`gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts`, `gemini-2.5-flash-tts`, and `gemini-2.5-pro-tts`).
 
 ![Gemini TTS Interaction Architecture](../assets/diagrams/foundation-gemini-tts-light.webp)
 

@@ -10,7 +10,7 @@ For the costing engine to run successfully against live production data, it conn
 
 ### 1. Active Deployment Metadata
 *   **Google Cloud Project (GCP ID):** `creative-studio-867`
-*   **Cloud Run Service Name:** `creative-studio-aaie` (Handles front-end interface, API routing, and Vertex AI orchestration)
+*   **Cloud Run Service Name:** `creative-studio-aaie` (Handles front-end interface, API routing, and Gemini Enterprise Agent Platform orchestration)
 
 ### 2. Live Database Storage (Firestore)
 *   **Database ID:** `(default)` (The project's primary Google Cloud Firestore instance)

@@ -1,6 +1,6 @@
 # 120-Day Creator Workflow Session & Unit Costing Analysis
 
-**Target Application:** Vertex AI Creative Studio (`genmedia-veo2` / Deployed as `creative-studio-aaie`)
+**Target Application:** GenMedia Creative Studio (`genmedia-veo2` / Deployed as `creative-studio-aaie`)
 **Google Cloud Project ID:** `creative-studio-867`
 **Cloud Run Service:** `creative-studio-aaie`
 **Analysis Period:** Last 120 Days (2026-03-24 to 2026-07-22)
@@ -24,7 +24,7 @@ Using standard benchmark cloud unit rates for multi-modal AI generation, total g
 
 ## Benchmark Reference Rate Sheet
 
-The costing engine applies the following standardized rate card based on Google Cloud Vertex AI & GenMedia infrastructure pricing:
+The costing engine applies the following standardized rate card based on Gemini Enterprise Agent Platform & GenMedia infrastructure pricing:
 
 | Resource Type | Model / Provider | Unit Basis | Benchmark Rate | Standard Unit Example |
 | :--- | :--- | :--- | :--- | :--- |

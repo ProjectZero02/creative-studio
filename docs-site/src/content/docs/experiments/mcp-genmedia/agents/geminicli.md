@@ -18,7 +18,7 @@ To configure these servers for gemini cli, you can either add these to your ~/.g
 
 ## Authentication
 
-The GenMedia MCP servers call Vertex AI from the MCP server process. Gemini CLI's own Gemini API key or login does not authenticate these Vertex AI calls.
+The GenMedia MCP servers call Gemini Enterprise Agent Platform from the MCP server process. Gemini CLI's own Gemini API key or login does not authenticate these Agent Platform calls.
 
 Before starting Gemini CLI, configure Google Cloud Application Default Credentials (ADC) and a Google Cloud project ID:
 
@@ -166,7 +166,7 @@ Then, add to that directory a `gemini-extension.json`
   "settings": [
     {
       "name": "Google Cloud Project ID",
-      "description": "The GCP Project ID where Vertex AI is enabled.",
+      "description": "The GCP Project ID where Agent Platform is enabled.",
       "envVar": "GOOGLE_CLOUD_PROJECT",
       "sensitive": false
     },

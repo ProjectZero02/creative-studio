@@ -1441,7 +1441,7 @@ class MockStoryBackend:
 
 
 # ---------------------------------------------------------------------------
-# Vertex AI backend (real mode)
+# Agent Platform backend (real mode)
 # ---------------------------------------------------------------------------
 
 
@@ -1829,7 +1829,7 @@ def take_history(
 
 
 class VertexStoryBackend:
-    """Real backend on Vertex AI. Untested live in this repo's local setup."""
+    """Real backend on Agent Platform. Untested live in this repo's local setup."""
 
     name = "vertex"
 

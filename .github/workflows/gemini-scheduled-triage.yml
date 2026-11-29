@@ -116,7 +116,7 @@ jobs:
           # workspace is not strictly empty (the auth step writes a randomly named
           # gha-creds-*.json there), so never add shell, glob or list tools. Do NOT
           # use an empty `tools.core`: Gemini CLI 0.66.0 then sends an empty tool
-          # declaration and Vertex rejects the request with HTTP 400.
+          # declaration and Agent Platform rejects the request with HTTP 400.
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
         with:
           gemini_cli_version: "${{ vars.GEMINI_CLI_VERSION || '0.66.0' }}"

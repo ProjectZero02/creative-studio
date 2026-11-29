@@ -4,7 +4,7 @@ title: "Run, Veo, Run 🏃‍♀️📼"
 
 > *The ball is round. The game lasts 90 minutes. Everything else is pure theory.*
 
-**Run, Veo, Run** is a real-time, multimodal video generation experiment. It creates a branching narrative loop using **Vertex AI Veo 3.1** for video extension and **Gemini 3** for context awareness.
+**Run, Veo, Run** is a real-time, multimodal video generation experiment. It creates a branching narrative loop using **Gemini Enterprise Agent Platform Veo 3.1** for video extension and **Gemini 3** for context awareness.
 
 Inspired by the kinetic energy of "Run, Lola, Run", the application features a techno-brutalist aesthetic designed for urgency and focus.
 
@@ -57,7 +57,7 @@ See `sample.env` for a full list of configurable options, including:
 *   `GEMINI_MODEL` / `VEO_MODEL`: Override default model versions.
 
 ### 2. Infrastructure
-Run the setup script to create the required Service Account and assign IAM roles (Vertex AI User, Storage Object User, Logging):
+Run the setup script to create the required Service Account and assign IAM roles (Agent Platform User, Storage Object User, Logging):
 
 ```bash
 ./setup-sa.sh

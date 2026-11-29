@@ -154,14 +154,14 @@ gcloud run deploy ${SERVER_NAME} \
 
 ##### Step 4: Configure IAM Permissions
 Ensure that the Cloud Run service account has the necessary permissions to access Google Cloud services:
-1. **Vertex AI User** (`roles/aiplatform.user`): Required for image, video, text, and music generation models.
+1. **Gemini Enterprise Agent Platform User** (`roles/aiplatform.user`): Required for image, video, text, and music generation models.
 2. **Storage Object Admin** (`roles/storage.objectAdmin`): Required if the server needs to read/write outputs to a Google Cloud Storage bucket.
 
 ```bash
 # Get the Cloud Run service account
 export SERVICE_ACCOUNT=$(gcloud run services describe ${SERVER_NAME} --region=${REGION} --format="value(spec.template.spec.serviceAccountName)")
 
-# Grant Vertex AI User role
+# Grant Agent Platform User role
 gcloud projects add-iam-policy-binding ${PROJECT_ID} \
   --member="serviceAccount:${SERVICE_ACCOUNT}" \
   --role="roles/aiplatform.user"
@@ -233,7 +233,7 @@ Because Gemini Enterprise acts as a managed client on behalf of users, it requir
 
 ---
 
-## 7. Cataloging in Vertex AI Agent Registry
+## 7. Cataloging in Agent Registry (Agent Platform)
 
 **Agent Registry** acts as a centralized catalog inside Google Cloud for MCP server endpoints and tools. Instead of hardcoding URLs, AI orchestrators (using the Google ADK) can dynamically discover and invoke tools from Agent Registry. For details on registering servers, refer to the official [Agent Registry MCP Documentation](https://docs.cloud.google.com/agent-registry/register-mcp-servers).
 
