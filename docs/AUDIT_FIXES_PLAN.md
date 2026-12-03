@@ -190,35 +190,76 @@ Main files:
 
 When changing the Omni default, follow the "Adding or Changing an Omni Model" checklist in `AGENTS.md`.
 
-**M1. Newest, best model is the default in every mode; lists go best to weakest**
+**The owner's rule for models (applies to M1-M3)**
 
-- **Problem:** Image defaults to "Nano Banana 2.1" (`config/default.py` ≈127, `GEMINI_IMAGE_GEN_MODEL`), and the dropdown lists Pro, 2, 2 Lite, then 2.1.
+- The app keeps itself on the newest Gemini models without anyone editing code.
+- **Default = the newest cost-effective model** in each mode. "Best" does not mean most expensive: the default is the newest model that gives good results for the price.
+- A newer model that is better but costs more is **offered, not made the default**. It shows **NEW** plus a cost warning relative to the default, for example "2× cost".
+
+**M1. Each mode defaults to the newest cost-effective model**
+
+- **Problem:**
+  - Image defaults to "Nano Banana 2.1" because it is hard-coded (`config/default.py` ≈127, `GEMINI_IMAGE_GEN_MODEL`).
+  - The dropdown order is just the registry's list order (Pro, 2, 2 Lite, 2.1).
 - **Fix:**
-  - Give each registry entry a `rank` (1 = best) and sort every picker by it in `studio_options.py` (`_image_fields`, `_video_fields`, `_music_fields`, `_voice_fields`, `_film_fields`).
-  - Default each mode to rank 1 unless an env var overrides it.
-  - Agree the ranking with the owner first (see Open decisions). Proposed ranking for image: Nano Banana Pro → Nano Banana 2.1 → Nano Banana 2 → Nano Banana 2 Lite.
-  - Update `docs/environment_variables.md` and the docs site in step.
-- **Test:** every mode's default equals its top entry.
-- **Done when:** every mode opens on its best model, and each dropdown runs from best to weakest.
+  - Give every registry entry (image, video/Omni/Veo, Lyria, TTS) three fields: `released` (date), `tier` (`budget` / `standard` / `premium`) and `family` (e.g. `nano-banana`, `omni`, `lyria`).
+  - Price every entry with `config/pricing.py` for one standard unit per mode, for example one 1K image, 8s of 720p video, one 30s track or 1,000 characters of speech. Call this the unit cost.
+  - **The default for a mode** is the newest `standard`-tier model with a known price, worked out in code, not hard-coded. An env var can still pin a model if the owner wants that.
+  - **Dropdown order:**
+    1. The default first, labelled "Recommended".
+    2. The other models from strongest to lightest (premium, then standard, then budget), newest first within a tier.
+  - Each non-default entry shows its cost against the default, for example "2× cost" or "½ cost", rounded to a simple figure.
+  - The badge rules live in one helper in `services/studio_options.py`. It is used by `_image_fields`, `_video_fields`, `_music_fields`, `_voice_fields` and `_film_fields`, and by the Mesop selects on the studio pages.
+  - Update `docs/environment_variables.md` and the docs site in step. A change to the Omni default follows the `AGENTS.md` Omni checklist.
+- **Tests:**
+  - The default is the newest standard-tier model.
+  - A newer premium model is not the default.
+  - The cost ratio is computed from `pricing.py`.
+  - A model with no price is never the default.
+- **Done when:**
+  - Every mode opens on its newest cost-effective model, marked "Recommended".
+  - Pricier models show a cost warning, for example "Nano Banana Pro · 2× cost".
 
-**M2. Model list refreshes itself daily (new models in, retired models out)**
+**M2. The model list updates itself daily: new models in, retired models out**
 
 - **Where:** nothing does this today.
 - **Fix:**
-  - New `services/model_catalog.py`. Once a day (on first request after 24h, or from a Cloud Scheduler hit on an admin endpoint), call `client.models.list()` for the project and region. Cache the available IDs, plus `first_seen` per ID, in `app_settings` / Firestore.
-  - The `studio_options` builders hide registry models the API no longer lists.
-  - A model listed by the API but missing from our registry is reported on Admin > System details. Don't expose it automatically: unknown models have unknown parameters and prices.
-  - Stale cache or API error → fall back to the static registry. Never empty a picker.
-- **Test:** mock `models.list` to cover added, removed and error cases.
-- **Done when:** removing a model from the mocked list hides it within a day, and a newly listed registry model appears.
+  - New `services/model_catalog.py`. It runs once a day, on the first request after 24 hours, so no infrastructure changes are needed. It calls `client.models.list()` for the project and region, and stores the available IDs and each ID's `first_seen` date in `app_settings` / Firestore.
+  - **Retired models:** any model the API no longer lists is hidden from every picker. If it was the default, the next model by M1's rule takes over. Saved settings that point to it fall back to the default.
+  - **New models:**
+    - A new model in a family we already support, such as a newer Nano Banana, Omni, Veo, Lyria or Gemini TTS, is added automatically. It inherits its family's settings (shapes, sizes, durations) from the closest existing entry, and gets its price and `released` date as described below.
+    - A model whose family we don't recognise is not offered to users. It appears on Admin > System details for one-click "Add".
+  - **Looking up the facts (the research step):**
+    - For each new model, the daily job asks Gemini, with Google Search grounding and a JSON `response_schema`, for the release date, its tier compared with its family, its main limits, and Google's list price from the official pricing and model pages.
+    - The price is checked against the Cloud Billing catalog lookup in `config/pricing.py` (≈689).
+    - If a model has no confirmed price, it is not shown to users, because the Usage page must stay accurate (U3).
+    - The result is saved with the model, together with its sources, so admins can see why the app chose it.
+  - **The default re-evaluates after every refresh** using M1's rule. A newer cost-effective model becomes the default on its own. Admin > System details shows a short history: date, old default and new default.
+  - If the cache is stale or the API returns an error, fall back to the static registry. Never empty a picker.
+  - Grounded lookups are cheap, but they still cost money. Run at most one lookup per new model, never per user.
+- **Tests:** mock `models.list` and the grounded lookup to cover:
+  - a model added in a known family
+  - a model added in an unknown family
+  - a model retired, including when it was the default
+  - a model with no price found
+  - API errors
+- **Done when:**
+  - In mocks, a new standard-tier model in a known family becomes the default within a day.
+  - A new premium model appears with NEW and a cost warning, but is not the default.
+  - A retired model disappears.
 
-**M3. "New" badge on new models**
+**M3. "NEW" badge and cost warning**
 
 - **Fix:**
-  - A badge next to a model for 14 days after its `first_seen` (from M2), or until this user first generates with it, whichever comes first.
-  - Store "used models" per user (localStorage plus user prefs).
-  - Render it in HC `_pill()` / `_popover()` (≈1023) and in Mesop selects via a shared label helper.
-- **Done when:** a model with `first_seen` = today shows "New", and the badge disappears after one generation with it.
+  - A **NEW** badge shows next to a model for 14 days after its `first_seen` (from M2), or until this user first generates with it, whichever comes first.
+  - Store each user's used models in localStorage and in user prefs.
+  - If the new model costs more than the default, the badge carries the warning: "NEW · 2× cost". Choosing it shows a one-line notice: "This model costs about 2× the recommended one." There is no dialog and no extra click.
+  - A new model that is cheaper or the same price shows just NEW.
+  - Render the badge in HC `_pill()` / `_popover()` (≈1023) and in the Mesop selects through the M1 helper. Translate it to Arabic.
+- **Done when:**
+  - A model first seen today shows NEW, plus "2× cost" when it is pricier.
+  - Choosing it shows the cost notice.
+  - The badge disappears after one generation with it.
 
 **M4. Only offer image shapes that actually work**
 
@@ -566,21 +607,26 @@ Main files: `pages/brand.py` (shown in Settings > My brand via `pages/settings.p
 
 ## Open decisions for the owner
 
-Ask these in one message before starting the PR that needs them. Each has a recommended answer.
+The model rules are decided; see "The owner's rule for models" under PR 2. The default is the newest cost-effective model, updated automatically. A newer, pricier model shows NEW plus a cost warning. The daily refresh runs on the first request after 24 hours.
 
-1. **M1 ranking:** confirm "best" per mode. Recommended for image: Nano Banana Pro first. Video: Gemini Omni 1.2 Flash. Music: Lyria 3 Pro. Voice: the newest Gemini TTS.
-2. **M2:** add a Cloud Scheduler job for the daily refresh (it costs pennies, but deploy changes are the owner's), or refresh on first request after 24h? Recommended: on first request, so there is no infra change.
-3. **A1:** may the owner account change other admins' roles (a "super admin")? Recommended: yes, one email set by env var.
-4. **A2:** mail provider for verification emails. Recommended: the company Google Workspace SMTP relay (free).
-5. **A5:** hide the Prompt Templates tab (recommended) or wire the templates into the Image composer.
-6. **F1:** view-only sharing (recommended), or also allow editors.
+Ask the remaining questions in one message, before starting the PR that needs them. Each has a recommended answer.
+
+1. **M1 tiers for today's models:** confirm the first tier assignment the code starts from. Recommended:
+   - Image: Nano Banana 2 / 2.1 = standard, Pro = premium, Lite = budget.
+   - Video: Omni 1.2 Flash = standard, Veo 3.1 = premium, Veo 3.1 Fast = standard.
+   - Music: Lyria 3 Clip = standard, Lyria 3 Pro = premium, Lyria 2 = budget.
+   - Voice: Flash TTS = standard, Pro TTS = premium, Flash-Lite TTS = budget.
+2. **A1:** may the owner account change other admins' roles (a "super admin")? Recommended: yes, one email set by env var.
+3. **A2:** mail provider for verification emails. Recommended: the company Google Workspace SMTP relay (free).
+4. **A5:** hide the Prompt Templates tab (recommended) or wire the templates into the Image composer.
+5. **F1:** view-only sharing (recommended), or also allow editors.
 
 ## Coverage map (audit item → ID)
 
 | Audit item | ID |
 |---|---|
 | Auto only classifies type | C1 |
-| Default model / ordering / auto-update / (new) | M1, M2, M3 |
+| Default model / ordering / auto-update / (new) + cost warning | M1, M2, M3 |
 | Usage: total + custom dates | U1 |
 | Usage: me / everyone / specific users | U2 |
 | Price check "no price for" / unpriced | U3 |
