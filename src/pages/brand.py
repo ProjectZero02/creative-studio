@@ -11,11 +11,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Brands page (/brand): a list of the person's brands and an editor.
+"""Brands page (/brand): a grid of the person's brands, and an editor.
 
-Each brand has a name, colours, tone of voice and a logo. One is the
-default. Saved with common/brand_kit.py. Story Studio picks a brand in
-Setup; Image Studio and Home chat use the default brand.
+Works like the Library: the page opens on a grid of brand cards (or an
+empty state), and a card or "Add brand" opens the editor full width with
+Save and Cancel at the bottom. Each brand has a name, colours, tone of voice
+and a logo; one is the default. Saved with common/brand_kit.py.
 """
 
 from __future__ import annotations
@@ -58,7 +59,7 @@ def _label(text: str, cls: str) -> None:
 @me.stateclass
 class BrandState:
     brands_json: str = "[]"
-    editing: str = ""  # brand id being edited, NEW, or "" (list only)
+    editing: str = ""  # brand id being edited, NEW, or "" (the grid)
     kit_json: str = ""  # the editor's draft
     loaded: bool = False
     saved: bool = False
@@ -111,11 +112,17 @@ def on_load(e: me.LoadEvent):  # pylint: disable=unused-argument
         _open(s, "")
     elif wanted and any(b["id"] == wanted for b in rows):
         _open(s, wanted)
-    elif rows and not s.editing:
-        _open(s, rows[0]["id"])
-    elif not rows:
-        _open(s, "")
+    else:
+        _close(s)
     s.loaded = True
+
+
+def _close(s: BrandState) -> None:
+    """Back to the grid; the draft is dropped."""
+    s.editing = ""
+    s.kit_json = ""
+    s.error = ""
+    s.confirm_delete = ""
 
 
 def on_pick(e: me.ClickEvent):
@@ -124,6 +131,12 @@ def on_pick(e: me.ClickEvent):
 
 def on_new(e: me.ClickEvent):  # pylint: disable=unused-argument
     _open(me.state(BrandState), "")
+
+
+def on_cancel(e: me.ClickEvent):  # pylint: disable=unused-argument
+    s = me.state(BrandState)
+    _close(s)
+    s.saved = False
 
 
 def on_make_default(e: me.ClickEvent):
@@ -144,10 +157,9 @@ def on_cancel_delete(e: me.ClickEvent):  # pylint: disable=unused-argument
 def on_delete(e: me.ClickEvent):  # pylint: disable=unused-argument
     s = me.state(BrandState)
     brand_kit.delete_brand(_owner(), s.confirm_delete)
-    s.confirm_delete = ""
     _refresh(s)
-    rows = _brands(s)
-    _open(s, rows[0]["id"] if rows else "")
+    _close(s)
+    s.saved = False
 
 
 def on_name(e: me.InputBlurEvent):
@@ -249,10 +261,8 @@ def on_save(e: me.ClickEvent):  # pylint: disable=unused-argument
         s.error = f"Could not save: {str(exc)[:160]}"
         return
     _refresh(s)
-    s.editing = brand["id"]
-    s.kit_json = json.dumps(brand_kit.clean(brand))
-    s.error = ""
-    s.saved = True
+    _close(s)
+    s.saved = bool(brand)
 
 
 def _media_url(uri: str) -> str:
@@ -269,18 +279,18 @@ def page():
         brand_content()
 
 
-def _brand_card(brand: dict, on: bool) -> None:
+def _brand_tile(brand: dict) -> None:
     with me.box(
-        classes="gm-brand-card" + (" is-on" if on else ""),
+        classes="gm-brand-tile",
         on_click=on_pick,
         key=f"brandpick-{brand['id']}",
     ):
-        with me.box(classes="gm-brand-card-logo"):
+        with me.box(classes="gm-brand-tile-logo"):
             if brand["logo_uri"]:
                 me.image(src=_media_url(brand["logo_uri"]), alt="")
             else:
                 me.icon("palette")
-        with me.box(classes="gm-brand-card-text"):
+        with me.box(classes="gm-brand-tile-text"):
             _label(brand_kit.label(brand), "gm-brand-card-name")
             with me.box(classes="gm-brand-dots"):
                 for c in brand["colors"]:
@@ -289,10 +299,33 @@ def _brand_card(brand: dict, on: bool) -> None:
                     _label("Default", "gm-brand-default")
 
 
+def _grid(s: BrandState, rows: list[dict]) -> None:
+    if not rows:
+        with me.box(classes="gm-empty gm-brand-empty"):
+            with me.box(classes="gm-empty-icon"):
+                me.icon("palette")
+            _label("No brands yet", "gm-brand-empty-title")
+            _label(
+                "Add a logo, colours and tone to use on images, videos and films.",
+                "gm-brand-hint",
+            )
+            with me.box(classes="gm-brand-actions"):
+                me.button(
+                    "Add brand", type="flat", color="primary", on_click=on_new, key="brand-new"
+                )
+        return
+    with me.box(classes="gm-brand-bar"):
+        me.button("Add brand", type="flat", color="primary", on_click=on_new, key="brand-new")
+        if s.saved:
+            _label("Saved.", "gm-brand-hint")
+    with me.box(classes="gm-brand-grid"):
+        for b in rows:
+            _brand_tile(b)
+
+
 def brand_content(embedded: bool = False):
     """The Brands body; `embedded` drops the frame and title (Settings)."""
     s = me.state(BrandState)
-    kit = _kit(s)
     rows = _brands(s)
     frame = nullcontext() if embedded else page_frame()
     with frame:  # pylint: disable=not-context-manager
@@ -306,19 +339,10 @@ def brand_content(embedded: bool = False):
             me.progress_spinner()
             return
         with me.box(classes="gm-brand-page"):
-            with me.box(classes="gm-brand-list"):
-                for b in rows:
-                    _brand_card(b, b["id"] == s.editing)
-                with me.box(
-                    classes="gm-brand-card gm-brand-new"
-                    + (" is-on" if s.editing == NEW else ""),
-                    on_click=on_new,
-                    key="brand-new",
-                ):
-                    with me.box(classes="gm-brand-card-logo"):
-                        me.icon("add")
-                    _label("New brand", "gm-brand-card-name")
-            _editor(s, kit, rows)
+            if s.editing:
+                _editor(s, _kit(s), rows)
+            else:
+                _grid(s, rows)
 
 
 def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
@@ -435,18 +459,17 @@ def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
                 )
         if s.error:
             me.text(s.error, style=me.Style(color=me.theme_var("error")))
-        with me.box(classes="gm-brand-actions"):
-            me.button(
-                "Save brand",
-                type="flat",
-                color="primary",
-                on_click=on_save,
-                key="brand-save",
-            )
-            if s.saved:
-                _label("Saved.", "gm-brand-hint")
         line = brand_kit.prompt_line(kit)
         if line:
             with me.box(classes="gm-usage-card"):
                 _label("Added to prompts", "gm-usage-title")
                 _label(line, "gm-brand-hint")
+        with me.box(classes="gm-brand-actions"):
+            me.button(
+                "Save",
+                type="flat",
+                color="primary",
+                on_click=on_save,
+                key="brand-save",
+            )
+            me.button("Cancel", on_click=on_cancel, key="brand-cancel")

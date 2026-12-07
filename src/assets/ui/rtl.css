@@ -155,7 +155,7 @@ html[dir="rtl"] body input[type="url"] { direction: ltr; text-align: right; }
 /* Things people wrote (prompts, chat and film titles, brand names) inside the
    Arabic UI: keep their own direction, isolated from the labels around them. */
 html[dir="rtl"] body .gm-history-item,
-html[dir="rtl"] body .gm-brand-card-text > *,
+html[dir="rtl"] body .gm-brand-tile-text > *,
 html[dir="rtl"] body .ss-story-body > :first-child { unicode-bidi: plaintext; }
 
 /* ---------- Numbers inside Arabic text ----------
