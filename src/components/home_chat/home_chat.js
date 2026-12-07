@@ -1579,6 +1579,7 @@ class GmHomeChat extends LitElement {
     const name = (j.handle || '').replace(/^./, (c) => c.toUpperCase());
     const running = j.status !== 'done' && j.status !== 'failed';
     const isStory = j.kind === 'story';
+    const own = !this._shared; // a shared chat keeps Download only
     return html`
       <div class="job ${j.status}" aria-live="polite">
         <div class="job-head">
@@ -1591,12 +1592,12 @@ class GmHomeChat extends LitElement {
         ${this._progress(j)}
         ${j.status === 'failed' ? html`<p class="job-error">${j.error || ''}</p>` : nothing}
         ${j.status === 'done' || j.status === 'failed' ? html`<div class="job-actions">
-          ${isStory ? this._filmButtons(j, 'act') : nothing}
+          ${isStory && own ? this._filmButtons(j, 'act') : nothing}
           ${j.status === 'done' && j.display_url && !isStory ? html`<a class="act" href=${j.display_url} download target="_blank" rel="noopener">${svg(ICON.download, 18)}${S.download || 'Download'}</a>` : nothing}
-          ${j.status === 'done' && j.kind === 'image' ? html`<button class="act" type="button" @click=${() => this._prefill(`${S.edit_prefix || 'Edit'} ${j.handle}: `)}>${svg(ICON.edit, 18)}${S.edit || 'Edit'}</button>` : nothing}
-          ${j.status === 'done' && j.kind === 'image' ? html`<button class="act" type="button" @click=${() => this._animate(j)}>${svg(ICON.spark, 18)}${S.animate || 'Animate'}</button>` : nothing}
-          ${j.status === 'done' ? (() => { const href = this._studio(j); return html`<a class="act" href=${href} @click=${(e) => this._openStudio(e, href)}>${svg(ICON.open, 18)}${isStory ? (S.open_film || 'Open in Film Studio') : (S.open || 'Open in Library')}</a>`; })() : nothing}
-          ${j.status === 'failed' ? html`<button class="act" type="button" @click=${() => this._retry(j)}>${svg(ICON.retry, 18)}${S.retry || 'Try again'}</button>` : nothing}
+          ${own && j.status === 'done' && j.kind === 'image' ? html`<button class="act" type="button" @click=${() => this._prefill(`${S.edit_prefix || 'Edit'} ${j.handle}: `)}>${svg(ICON.edit, 18)}${S.edit || 'Edit'}</button>` : nothing}
+          ${own && j.status === 'done' && j.kind === 'image' ? html`<button class="act" type="button" @click=${() => this._animate(j)}>${svg(ICON.spark, 18)}${S.animate || 'Animate'}</button>` : nothing}
+          ${own && j.status === 'done' ? (() => { const href = this._studio(j); return html`<a class="act" href=${href} @click=${(e) => this._openStudio(e, href)}>${svg(ICON.open, 18)}${isStory ? (S.open_film || 'Open in Film Studio') : (S.open || 'Open in Library')}</a>`; })() : nothing}
+          ${own && j.status === 'failed' ? html`<button class="act" type="button" @click=${() => this._retry(j)}>${svg(ICON.retry, 18)}${S.retry || 'Try again'}</button>` : nothing}
         </div>` : nothing}
       </div>`;
   }
@@ -1705,7 +1706,8 @@ class GmHomeChat extends LitElement {
     const running = j.status !== 'done' && j.status !== 'failed';
     const done = j.status === 'done';
     const isStory = j.kind === 'story';
-    const canDrag = done && j.kind === 'image' && !!j.display_url;
+    const own = !this._shared; // a shared chat keeps Download only
+    const canDrag = own && done && j.kind === 'image' && !!j.display_url;
     const state = running ? (S.making || 'Making…') : j.status === 'failed' ? (S.failed || 'Failed') : (S.ready || 'Ready');
     const href = done ? this._studio(j) : '';
     return html`
@@ -1717,14 +1719,14 @@ class GmHomeChat extends LitElement {
         ${isStory ? this._storySteps(j) : nothing}
         ${j.status === 'failed' && j.error ? html`<p class="pj-error">${j.error}</p>` : nothing}
         ${done || j.status === 'failed' ? html`<div class="pj-acts">
-          ${isStory ? this._filmButtons(j, 'pa') : nothing}
-          ${done && j.kind === 'image' ? html`<button class="pa" type="button" @click=${() => this._animate(j)}>${svg(ICON.spark, 16)}${S.animate || 'Animate'}</button>
+          ${isStory && own ? this._filmButtons(j, 'pa') : nothing}
+          ${own && done && j.kind === 'image' ? html`<button class="pa" type="button" @click=${() => this._animate(j)}>${svg(ICON.spark, 16)}${S.animate || 'Animate'}</button>
             <button class="pa" type="button" @click=${() => this._useRef(j)} title=${S.reference_tip || 'Use as a reference in your next message'}>${svg(ICON.plus, 16)}${S.reference || 'Reference'}</button>` : nothing}
           ${done && j.display_url && !isStory ? html`<a class="pa icon" href=${j.display_url} download target="_blank" rel="noopener" aria-label=${S.download || 'Download'} title=${S.download || 'Download'}>${svg(ICON.download, 18)}</a>` : nothing}
-          ${done ? html`<a class="pa ${isStory ? '' : 'icon'}" href=${href} @click=${(e) => this._openStudio(e, href)}
+          ${own && done ? html`<a class="pa ${isStory ? '' : 'icon'}" href=${href} @click=${(e) => this._openStudio(e, href)}
               aria-label=${isStory ? (S.open_film || 'Open in Film Studio') : (S.open || 'Open in Library')}
               title=${isStory ? (S.open_film || 'Open in Film Studio') : (S.open || 'Open in Library')}>${svg(ICON.open, 18)}${isStory ? (S.open_short || 'Open') : nothing}</a>` : nothing}
-          ${j.status === 'failed' ? html`<button class="pa" type="button" @click=${() => this._retry(j)}>${svg(ICON.retry, 16)}${S.retry || 'Try again'}</button>` : nothing}
+          ${own && j.status === 'failed' ? html`<button class="pa" type="button" @click=${() => this._retry(j)}>${svg(ICON.retry, 16)}${S.retry || 'Try again'}</button>` : nothing}
         </div>` : nothing}
       </li>`;
   }
@@ -2387,8 +2389,8 @@ class GmHomeChat extends LitElement {
     .jobs-pill:hover { filter: brightness(1.08); }
     .jobs-pill.inline { display: none; position: static; box-shadow: none; background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); }
     .dock-top { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; }
-    .shared-bar { align-self: stretch; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 20px;
-      background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); color: var(--sys-on-surface, #e8eaed); font-size: 14px; line-height: 1.4; }
+    .shared-bar { align-self: stretch; display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 24px;
+      background: var(--gm-panel, #1d1f25); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.22); color: var(--sys-on-surface, #e8eaed); font-size: 14px; line-height: 1.4; }
     .shared-icon { display: inline-flex; flex: none; color: var(--sys-primary, #8ab4f8); }
     .shared-text { min-width: 0; }
     .shared-text strong { font-weight: 600; unicode-bidi: plaintext; }
