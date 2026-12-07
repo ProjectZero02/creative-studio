@@ -188,26 +188,32 @@ _REGISTRY = {"image": _image, "video": _video, "music": _music, "voice": _voice}
 
 def unit_cost(kind: str, model_name: str) -> float | None:
     """USD for one standard unit of the mode (list price, no network)."""
-    from config import pricing
-
     try:
-        if kind == "image":
-            return pricing.image_cost(model_name, "1k", fetch=False)
-        if kind == "video":
-            rate = pricing.video_rate_per_second(
-                model_name, "720p", True, fetch=False
-            )
-            return rate * VIDEO_SECONDS if rate is not None else None
-        if kind == "music":
-            return pricing.estimate(model_name, {"sample_count": 1}, fetch=False)
-        if kind == "voice":
-            units = {
-                "characters_synthesized": VOICE_CHARACTERS,
-                "audio_seconds": VOICE_CHARACTERS / VOICE_CHARS_PER_SECOND,
-            }
-            return pricing.estimate(model_name, units, fetch=False)
+        cost = _unit_cost(kind, model_name)
     except Exception:  # pylint: disable=broad-except
         return None
+    return cost if cost and cost > 0 else None  # a zero price is no price
+
+
+def _unit_cost(kind: str, model_name: str) -> float | None:
+    """One standard unit of the mode at list price (see the module docstring)."""
+    from config import pricing
+
+    if kind == "image":
+        return pricing.image_cost(model_name, "1k", fetch=False)
+    if kind == "video":
+        rate = pricing.video_rate_per_second(
+            model_name, "720p", True, fetch=False
+        )
+        return rate * VIDEO_SECONDS if rate is not None else None
+    if kind == "music":
+        return pricing.estimate(model_name, {"sample_count": 1}, fetch=False)
+    if kind == "voice":
+        units = {
+            "characters_synthesized": VOICE_CHARACTERS,
+            "audio_seconds": VOICE_CHARACTERS / VOICE_CHARS_PER_SECOND,
+        }
+        return pricing.estimate(model_name, units, fetch=False)
     return None
 
 
