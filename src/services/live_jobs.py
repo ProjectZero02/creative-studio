@@ -71,6 +71,8 @@ class LiveJob:
     typical_seconds: int = 0
     # Story jobs: Story Studio's own task list [{"label", "status"}].
     tasks: list[dict] = field(default_factory=list)
+    # Test Mode: the result is a placeholder, not a real generation.
+    sample: bool = False
     # Set by LiveJobs.submit: tells listeners the job moved on while running.
     on_progress: Callable[[], None] | None = field(
         default=None, repr=False, compare=False
@@ -288,11 +290,20 @@ class LiveJobs:
         job.started_at = time.time()
         self._emit(job)
         try:
-            from common import usage
+            from common import test_mode, usage
 
-            runner = (self._runners or default_runners())[job.kind]
+            # Pick the runner inside acting_for: in this worker thread that is
+            # the only way Test Mode knows whose job it is (audit A6).
             with usage.acting_for(job.owner):
-                result = runner(job)
+                job.sample = test_mode.user_on()
+                runner = (self._runners or default_runners())[job.kind]
+                try:
+                    result = runner(job)
+                except test_mode.TestModeBlocked:
+                    # A path with no placeholder of its own hit the backstop:
+                    # show a sample instead of a failure.
+                    job.sample = True
+                    result = sample_result(job)
             job.gcs_uri = result.gcs_uri
             job.display_url = result.display_url
             job.mime_type = result.mime_type
@@ -609,6 +620,16 @@ def _mock_music(job: LiveJob) -> RunResult:
     urls = [sample_audio(index + i) for i in range(count)]
     job.params["results"] = [{"gcs_uri": "", "display_url": u} for u in urls]
     return RunResult(gcs_uri="", display_url=urls[0], mime_type="audio/wav")
+
+
+def sample_result(job: LiveJob) -> RunResult:
+    """A placeholder for any kind of job (Test Mode, audit A6)."""
+    runner = {
+        "image": _mock_image,
+        "music": _mock_music,
+        "voice": _mock_voice,
+    }.get(job.kind, _mock_video)  # video and films get a sample clip
+    return runner(job)
 
 
 def _mock_voice(job: LiveJob) -> RunResult:

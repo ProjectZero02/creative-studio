@@ -1563,7 +1563,7 @@ class GmHomeChat extends LitElement {
       <div class="job ${j.status}" aria-live="polite">
         <div class="job-head">
           <span class="job-name">${name}</span>
-          <span class="job-state">${running ? (S.making || 'Making…') : j.status === 'failed' ? (S.failed || 'Failed') : (S.ready || 'Ready')}</span>
+          <span class="job-state">${running ? (S.making || 'Making…') : j.status === 'failed' ? (S.failed || 'Failed') : j.sample ? (S.sample || 'Test Mode: sample result') : (S.ready || 'Ready')}</span>
         </div>
         ${running ? this._skeleton(j) : nothing}
         ${j.status === 'done' ? this._media(j) : nothing}
@@ -1686,7 +1686,7 @@ class GmHomeChat extends LitElement {
     const done = j.status === 'done';
     const isStory = j.kind === 'story';
     const canDrag = done && j.kind === 'image' && !!j.display_url;
-    const state = running ? (S.making || 'Making…') : j.status === 'failed' ? (S.failed || 'Failed') : (S.ready || 'Ready');
+    const state = running ? (S.making || 'Making…') : j.status === 'failed' ? (S.failed || 'Failed') : j.sample ? (S.sample || 'Test Mode: sample result') : (S.ready || 'Ready');
     const href = done ? this._studio(j) : '';
     return html`
       <li class="pj ${j.status} pk-${j.kind}" draggable=${canDrag ? 'true' : 'false'}
