@@ -335,7 +335,7 @@ def _load_form(story: Story) -> None:
     s.speech_mode = story.speech_mode
     s.shots = "one" if story.one_take else ("several" if story.scenes else "auto")
     s.brand_id = story.brand_id or ("none" if not story.brand_json else "")
-    s.duration_text = (
+    s.duration_text = story_director.duration_choice(
         f"{story.target_seconds}s" if getattr(story, "target_seconds", 0) else ""
     )
     s.resolution = getattr(story, "resolution", "") or ""
@@ -998,6 +998,7 @@ def _setup_handlers() -> setup_view.SetupHandlers:
             on_script_blur=on_script_blur,
             on_duration_live=on_duration_live,
             on_duration_blur=on_duration_blur,
+            on_duration_select=on_duration_select,
             on_pacing=on_pacing,
             on_shots=on_shots,
             on_speech=on_speech,
@@ -1053,8 +1054,10 @@ def on_script_blur(e: me.InputBlurEvent):
 
 
 def _set_duration_text(text: str) -> None:
+    """Set the film length; only the dropdown's lengths are kept (audit S8)."""
     s = me.state(StoryState)
-    s.duration_text = " ".join(str(text or "").split())[:24]
+    text = " ".join(str(text or "").split())[:24]
+    s.duration_text = story_director.duration_choice(text)
     secs = story_director.parse_duration_text(s.duration_text)
     s.target_seconds = int(secs or 0)
     if secs:
@@ -1068,6 +1071,11 @@ def on_duration_live(e: me.WebEvent):
 
 def on_duration_blur(e: me.InputBlurEvent):
     _set_duration_text(e.value)
+
+
+def on_duration_select(e: me.SelectSelectionChangeEvent):
+    """The Setup duration dropdown ("auto" is Gemini's choice)."""
+    _set_duration_text("" if e.value == "auto" else e.value)
 
 
 def on_pacing(e: me.ClickEvent):
