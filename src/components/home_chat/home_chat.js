@@ -401,6 +401,21 @@ class GmHomeChat extends LitElement {
       } catch (_) { /* ignore */ }
     }
     if (this._pending().length) this._poll();
+    // Results grow after they are drawn (a picture loads, a job finishes):
+    // when the person was at the end of the thread, keep the end in view, so
+    // the newest card never ends up under the box.
+    this._scroller = this.closest('.gm-page');
+    this._atEnd = true;
+    this._onScroll = () => {
+      const sc = this._scroller;
+      this._atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+    };
+    this._scroller?.addEventListener('scroll', this._onScroll, { passive: true });
+    this._grow = new ResizeObserver(() => {
+      const sc = this._scroller;
+      if (sc && this._atEnd && this._msgs.length) sc.scrollTop = sc.scrollHeight;
+    });
+    this._grow.observe(this);
     // Elapsed time on running jobs and on the thinking steps.
     this._tick = setInterval(() => { if (this._pending().length || this._thinking) this.requestUpdate(); }, 1000);
     setTimeout(() => window.gmLive && window.gmLive.refreshLauncher && window.gmLive.refreshLauncher(), 60);
@@ -415,6 +430,8 @@ class GmHomeChat extends LitElement {
     window.removeEventListener('keydown', this._onKeyDoc);
     window.removeEventListener('resize', this._onViewport);
     this._themeObs?.disconnect();
+    this._grow?.disconnect();
+    this._scroller?.removeEventListener('scroll', this._onScroll);
     clearInterval(this._tick);
     if (this._saveTimer) { clearTimeout(this._saveTimer); this._persist(); }
     clearTimeout(this._timer);
@@ -1894,10 +1911,15 @@ class GmHomeChat extends LitElement {
     /* The prompt box (same glass as the studios' composer). */
     .dock { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
     .wrap.empty .dock { gap: 10px; }
-    /* Results line up with the box: the card spans the column, not just the reply. */
-    .bot-body > .job { margin-inline-start: -44px; width: calc(100% + 44px); }
-    .wrap.chat .dock { position: sticky; bottom: 0; padding: 18px 0 12px;
-      background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--sys-background, #0d0e11) 92%, transparent) 26px); }
+    /* In a chat the box sticks to the bottom over the thread: a tall, soft
+       fade (not a hard strip) above it, and a lighter shadow, so a card
+       passing under it never looks cut off. */
+    .wrap.chat .dock { position: sticky; bottom: 0; padding: 36px 0 12px;
+      background: linear-gradient(to bottom, transparent 0,
+        color-mix(in srgb, var(--sys-background, #0d0e11) 70%, transparent) 22px,
+        color-mix(in srgb, var(--sys-background, #0d0e11) 96%, transparent) 48px); }
+    .wrap.chat .box { box-shadow: 0 6px 22px rgba(0, 0, 0, 0.14); }
+    .wrap.chat .thread { padding-bottom: 16px; }
     /* A solid box in the open rail's colour (--gm-panel), like Gemini's: it
        stands out from the page instead of blending in as glass. */
     .box {
