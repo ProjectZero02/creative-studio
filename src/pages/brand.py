@@ -69,6 +69,8 @@ class BrandState:
     confirm_delete: str = ""
     form_key: int = 0  # re-mounts the inputs after a load
     logo_colors_json: str = "[]"  # swatches from the logo, for the picker
+    website: str = ""  # "From website" on Add brand
+    importing: bool = False
 
 
 def _owner() -> str:
@@ -152,6 +154,8 @@ def _close(s: BrandState) -> None:
     s.error = ""
     s.confirm_delete = ""
     s.logo_colors_json = "[]"
+    s.website = ""
+    s.importing = False
 
 
 def on_pick(e: me.ClickEvent):
@@ -279,6 +283,57 @@ def on_remove_logo(e: me.ClickEvent):  # pylint: disable=unused-argument
     s = me.state(BrandState)
     _set(s, {**_kit(s), "logo_uri": ""})
     s.logo_colors_json = "[]"
+
+
+def on_website(e: me.InputBlurEvent):
+    me.state(BrandState).website = e.value
+
+
+def on_website_enter(e: me.InputEnterEvent):
+    me.state(BrandState).website = e.value
+    yield from _import_website()
+
+
+def on_import(e: me.ClickEvent):  # pylint: disable=unused-argument
+    yield from _import_website()
+
+
+def _import_website():
+    """Fill the editor from a company website (nothing is saved)."""
+    from common.mock_generation import mock_enabled
+    from models.brand_from_url import BrandImportError, brand_from_url
+
+    s = me.state(BrandState)
+    if not s.website.strip() or s.importing:
+        return
+    s.importing = True
+    s.error = ""
+    yield
+    try:
+        draft = brand_from_url(s.website, use_model=not mock_enabled())
+        logo_uri = _store_logo(draft["logo_png"], "image/png") if draft["logo_png"] else ""
+    except BrandImportError as exc:
+        s.error = str(exc)
+    except Exception:  # pylint: disable=broad-except
+        logger.exception("Brands: website import failed")
+        s.error = "Could not read that website. Try again."
+    else:
+        kit = _kit(s)
+        _set(
+            s,
+            {
+                **kit,
+                "name": draft["name"] or kit["name"],
+                "colors": draft["colors"] or kit["colors"],
+                "tone": draft["tone"] or kit["tone"],
+                "logo_uri": logo_uri or kit["logo_uri"],
+            },
+        )
+        if logo_uri:
+            s.logo_colors_json = json.dumps(draft["logo_colors"])
+        s.form_key += 1
+    s.importing = False
+    yield
 
 
 def on_save(e: me.ClickEvent):  # pylint: disable=unused-argument
@@ -414,6 +469,27 @@ def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
                     me.button(
                         "Cancel", on_click=on_cancel_delete, key="brand-delete-no"
                     )
+            if current is None:
+                with me.box(classes="gm-brand-web"):
+                    me.input(
+                        label="From website",
+                        type="url",
+                        value=s.website,
+                        placeholder="example.com",
+                        on_blur=on_website,
+                        on_enter=on_website_enter,
+                        appearance="outline",
+                        disabled=s.importing,
+                        key=f"brand-web-{s.form_key}",
+                    )
+                    me.button(
+                        "Filling in..." if s.importing else "Fill in",
+                        on_click=on_import,
+                        disabled=s.importing,
+                        key="brand-web-go",
+                    )
+                if s.importing:
+                    me.progress_bar(mode="indeterminate")
             me.input(
                 label="Brand name",
                 value=kit["name"],

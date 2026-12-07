@@ -106,7 +106,7 @@ html body .gm-lib-view .mat-mdc-select-value { font-size: 14px; font-weight: 500
 .gm-brand-swatch .mat-mdc-form-field { width: 64px; }
 .gm-brand-swatch .mat-mdc-form-field-subscript-wrapper { display: none; }
 .gm-brand-swatch input[type="color"] { height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
-.gm-brand-hex { font-family: ui-monospace, monospace; font-size: 13px; }
+.gm-brand-hex { font-family: ui-monospace, monospace; font-size: 13px; direction: ltr; unicode-bidi: isolate; }
 .gm-brand-logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
 .gm-brand-logo { width: 96px; height: 64px; display: flex; align-items: center; justify-content: center; padding: 6px;
   border-radius: 10px; background: repeating-conic-gradient(rgba(127,127,127,.15) 0% 25%, transparent 0% 50%) 50% / 12px 12px; }
@@ -114,11 +114,13 @@ html body .gm-lib-view .mat-mdc-select-value { font-size: 14px; font-weight: 500
 .gm-brand-logo-row .mat-mdc-form-field { width: 180px; }
 .gm-brand-logo-row .mat-mdc-form-field-subscript-wrapper { display: none; }
 /* The Corner select at the same 40px height as the buttons beside it. */
-.gm-brand-logo-row .mat-mdc-form-field {
+.gm-brand-logo-row .mat-mdc-form-field,
+.gm-brand-web .mat-mdc-form-field {
   --mat-form-field-container-height: 40px;
   --mat-form-field-container-vertical-padding: 8px;
 }
-.gm-brand-logo-row .mat-mdc-form-field-infix {
+.gm-brand-logo-row .mat-mdc-form-field-infix,
+.gm-brand-web .mat-mdc-form-field-infix {
   min-height: var(--gm-control-h, 40px) !important; box-sizing: border-box;
   padding-top: calc((var(--gm-control-h, 40px) - 24px) / 2) !important;
   padding-bottom: calc((var(--gm-control-h, 40px) - 24px) / 2) !important;
@@ -165,6 +167,11 @@ html body .gm-lib-view .mat-mdc-select-value { font-size: 14px; font-weight: 500
 .gm-brand-tile-logo .mat-icon { font-size: 32px; width: 32px; height: 32px; }
 .gm-brand-tile-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0 2px 2px; }
 .gm-brand-tile-text > * { min-width: 0; }
+/* "From website" on Add brand: the field and Fill in on one 40px row. */
+.gm-brand-web { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.gm-brand-web > :first-child { flex: 1 1 260px; min-width: 0; }
+.gm-brand-web .mat-mdc-form-field { width: 100%; }
+.gm-brand-web .mat-mdc-form-field-subscript-wrapper { display: none; }
 .gm-brand-empty { gap: 8px; }
 .gm-brand-empty-title { font-size: 16px; font-weight: 500; }
 .gm-brand-empty .gm-brand-actions { margin-top: 8px; }
