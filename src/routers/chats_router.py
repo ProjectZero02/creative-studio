@@ -167,7 +167,12 @@ def get_chat(chat_id: str, request: Request) -> dict:
     chat = store.view_chat(chat_id, caller)
     if not chat:
         raise HTTPException(status_code=404, detail="Not found")
-    return {"chat": _for_viewer(chat), "access": "view", "owner": chat["owner"]}
+    return {
+        "chat": _for_viewer(chat),
+        "access": "view",
+        "owner": chat["owner"],
+        "owner_name": _person(chat["owner"])["name"],
+    }
 
 
 @router.patch("/chats/{chat_id}")
@@ -238,6 +243,7 @@ def get_project(project_id: str, request: Request) -> dict:
         "media": chat_store.chat_media(chats),
         "access": "view",
         "owner": project["owner"],
+        "owner_name": _person(project["owner"])["name"],
     }
 
 
