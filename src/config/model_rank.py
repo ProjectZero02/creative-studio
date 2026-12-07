@@ -111,7 +111,14 @@ def _video() -> list[ModelInfo]:
         for m in OMNI_MODELS
         if "preview" not in m.model_name
     ]
-    if Default().SHOW_VEO_MODELS:
+    pin = os.environ.get("DEFAULT_VEO_MODEL_NAME", "").strip()
+    try:  # SHOW_VEO_MODELS, through the one switch the pages use
+        from config.video_studio_models import veo_models_shown
+
+        shown = veo_models_shown()
+    except ImportError:  # video_studio_models is still importing
+        shown = Default().SHOW_VEO_MODELS
+    if shown or pin:
         out += [
             ModelInfo(
                 "video",
@@ -123,6 +130,8 @@ def _video() -> list[ModelInfo]:
                 m.family,
             )
             for m in VEO_MODELS
+            # A Veo model pinned as the default is offered even when hidden.
+            if shown or pin in (m.model_name, m.version_id)
         ]
     return out
 

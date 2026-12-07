@@ -31,7 +31,17 @@ CHIRP_ENGINE = "chirp-3-hd"
 CHIRP_LABEL = "Chirp 3 HD"
 # Ranking facts for Chirp, like the Gemini TTS entries in config/gemini_tts.py.
 CHIRP_RANK = {"released": "2025-03-21", "tier": "standard", "family": "chirp"}
-DEFAULT_VOICE_ENGINE = DEFAULT_GEMINI_TTS_MODEL
+
+
+def _default_engine() -> str:
+    """The newest cost-effective voice model (config/model_rank.py), or
+    DEFAULT_VOICE_MODEL when it is set."""
+    from config.model_rank import default_value
+
+    return default_value("voice", DEFAULT_GEMINI_TTS_MODEL)
+
+
+DEFAULT_VOICE_ENGINE = _default_engine()
 
 # Old routes -> engine to preselect on /voice.
 LEGACY_ENGINE_FOR_ROUTE = {
@@ -138,7 +148,7 @@ def engine_options() -> list[tuple[str, str, str]]:
     """(value, label, hint) for the model chip: Gemini models, then Chirp."""
     options = []
     for model_id, model in GEMINI_TTS_MODELS.items():
-        hint = "Newest · default" if model_id == DEFAULT_GEMINI_TTS_MODEL else ""
+        hint = "Recommended" if model_id == DEFAULT_VOICE_ENGINE else ""
         if not hint and supports_multi_speaker(model_id):
             hint = "Dialogue"
         options.append((model_id, model["label"], hint))

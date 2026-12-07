@@ -85,3 +85,16 @@ def get_lyria_model_config(
         ):
             return model
     return None
+
+
+def _default_music_version() -> str:
+    """The default Lyria version id: the newest cost-effective model
+    (config/model_rank.py), or LYRIA_DEFAULT_MODEL when it is set."""
+    from config.model_rank import default_for
+
+    found = default_for("music")
+    model = get_lyria_model_config(found.model_name) if found else None
+    return model.version_id if model else LYRIA_MODELS[0].version_id
+
+
+DEFAULT_MUSIC_VERSION_ID = _default_music_version()

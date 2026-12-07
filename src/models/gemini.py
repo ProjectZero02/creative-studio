@@ -118,7 +118,10 @@ def generate_image_from_prompt_and_images(
     """Generates images from a prompt and a list of images."""
     start_time = time.time()
     if not model_name:
-        model_name = cfg.GEMINI_IMAGE_GEN_MODEL
+        from config.model_rank import default_value
+
+        # The newest cost-effective image model (or the pinned one).
+        model_name = default_value("image", cfg.GEMINI_IMAGE_GEN_MODEL)
 
     parts = [types.Part.from_text(text=prompt)]
     for image_uri in images:

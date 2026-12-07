@@ -49,7 +49,7 @@ def generate_virtual_models(prompt: str, num_images: int) -> list[str]:
             aspect_ratio="1:1",
             gcs_folder=cfg.IMAGEN_GENERATED_SUBFOLDER,
             file_prefix="virtual_model",
-            model_name=cfg.GEMINI_IMAGE_GEN_MODEL,
+            model_name=None,  # the default image model (config/model_rank.py)
         )
         generated_uris.extend(gcs_uris)
     return generated_uris
