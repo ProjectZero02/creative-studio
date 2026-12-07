@@ -167,9 +167,11 @@ def library_chooser_button(
                 with me.box(classes="gm-sr-only"):
                     me.text("Choose from library")
 
+    # A full-size picker: wide enough for several tiles a row, tall enough to
+    # browse without scrolling a sliver.
     dialog_style = me.Style(
-        width="65vw",
-        height="35vh",
+        width="min(1100px, 92vw)",
+        height="80vh",
         display="flex",
         flex_direction="column",
     )
