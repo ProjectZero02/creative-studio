@@ -353,3 +353,10 @@ html:root body :is(.gm-demo-card, .gm-demo-settings, .gm-demo-result, .ss-card, 
   backdrop-filter: none !important;
   transform: none !important;
 }
+
+/* Shop the look: the next step stays in view while the catalog scrolls. */
+html body .gm-demo-bar-sticky {
+  position: sticky; bottom: 12px; z-index: 5;
+  padding: 10px 12px; border-radius: 16px;
+  background: var(--gm-glass-solid); box-shadow: var(--gm-glass-shadow);
+}
