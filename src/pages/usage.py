@@ -187,9 +187,9 @@ def _alert_banner(alerts: dict) -> None:
         _label("Price check", "gm-usage-title")
         if alerts.get("unpriced"):
             _label("No price for", "gm-usage-th")
-            for row in alerts["unpriced"]:
-                if isinstance(row, str):  # an older saved state
-                    row = {"model": row, "features": []}
+            for raw in alerts["unpriced"]:
+                # an older saved state holds bare model names
+                row = {"model": raw, "features": []} if isinstance(raw, str) else raw
                 where = ", ".join(tx(feature_label(f)) for f in row["features"])
                 me.text(f"{row['model']} ({where})" if where else row["model"])
         if alerts.get("changed"):
