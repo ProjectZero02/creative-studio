@@ -139,6 +139,8 @@ class GmProjectView extends LitElement {
       if (!r.ok) return; // offline or signed out: keep what we have
       const body = await r.json();
       this._project = body.project;
+      // A colleague's project shared with us: view only.
+      this._shared = body.access === 'view' ? (body.owner_name || body.owner || ' ') : '';
       this._chats = body.chats || [];
       this._media = body.media || [];
       this._state = 'ready';
@@ -188,7 +190,7 @@ class GmProjectView extends LitElement {
   }
 
   _dragOver(e) {
-    if (![...(e.dataTransfer?.types || [])].includes('text/gm-chat')) return;
+    if (this._shared || ![...(e.dataTransfer?.types || [])].includes('text/gm-chat')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     if (!this._over) this._over = 1;
@@ -201,7 +203,7 @@ class GmProjectView extends LitElement {
   async _drop(e) {
     const id = e.dataTransfer?.getData('text/gm-chat');
     this._over = 0;
-    if (!id || !this.projectId) return;
+    if (!id || !this.projectId || this._shared) return;
     e.preventDefault();
     try {
       const r = await fetch(`/api/chats/${encodeURIComponent(id)}`, {
@@ -224,6 +226,13 @@ class GmProjectView extends LitElement {
   _header() {
     const S = this._s;
     const name = (this._project && this._project.name) || '';
+    if (this._shared) {
+      return html`<header class="head">
+        <span class="tile">${svg(ICON.folder, 22)}</span>
+        <h1 class="name"><span class="name-text">${name}</span></h1>
+        <span class="shared-pill">${String(S.shared_by || 'Shared by {name}').replace('{name}', this._shared.trim())}<span aria-hidden="true">\u00b7</span>${S.view_only || 'View only'}</span>
+      </header>`;
+    }
     return html`<header class="head">
       <span class="tile">${svg(ICON.folder, 22)}</span>
       ${this._renaming
@@ -329,8 +338,10 @@ class GmProjectView extends LitElement {
       </div>` : html`<div class="empty">
         <span class="empty-icon">${svg(ICON.chat, 28)}</span>
         <h2 class="empty-title">${S.empty_title || 'No chats yet'}</h2>
-        <p class="empty-text">${S.empty || 'Start a chat here, or drag one in from the side menu.'}</p>
-        ${this._newChatButton()}
+        ${this._shared
+          ? html`<p class="empty-text">${S.shared_empty || 'No chats in this project yet.'}</p>`
+          : html`<p class="empty-text">${S.empty || 'Start a chat here, or drag one in from the side menu.'}</p>
+        ${this._newChatButton()}`}
       </div>`}
       ${this._over ? html`<div class="drop" aria-hidden="true"><span>${S.drop || 'Drop to add to this project'}</span></div>` : nothing}
       ${this._viewer()}
@@ -368,6 +379,8 @@ class GmProjectView extends LitElement {
       border: 0; border-radius: 20px; cursor: pointer; font-size: 14px; font-weight: 500; white-space: nowrap;
       background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); color: var(--sys-on-surface, #1f1f1f); }
     .btn:hover { background: var(--gm-tonal-hover, rgba(127, 127, 127, 0.16)); }
+    .shared-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; margin-inline-start: auto; border-radius: 16px; flex: none;
+      background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); color: var(--sys-on-surface-variant, #5f6368); font-size: 13px; white-space: nowrap; }
     .btn.primary { background: var(--sys-primary, #1a5fd8); color: var(--sys-on-primary, #fff); padding-inline: 14px 18px; }
     .btn.primary:hover { filter: brightness(1.08); }
     .btn.icon { width: 40px; padding: 0; }
