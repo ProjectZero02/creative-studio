@@ -1348,12 +1348,20 @@ class GmHomeChat extends LitElement {
     return true;
   }
 
-  /** Animate: the picture goes in the box and the text asks for a video. */
+  /**
+   * Animate: a video made from the picture. The box goes to Video in
+   * image-to-video mode for this message (whatever mode was saved, e.g. a
+   * past "Edit video"), with the picture as the first frame.
+   */
   _animate(j) {
     if (!this._useRef(j)) return;
+    this._files = this._files.map((f) => (f.handle === j.handle ? { ...f, slot: 'first_frame' } : f));
+    this._setLock('video');
+    this._hand.delete('mode');
+    this._fixed = { ...this._fixed, video: { ...(this._fixed.video || {}), mode: 'i2v' } };
     const lead = this._s.animate_lead || 'Make a video: ';
     const now = (this._ta?.value || '').trim();
-    this.updateComplete.then(() => this._prefill(now ? `${lead}${now}` : lead));
+    this.updateComplete.then(() => { this._prefill(now ? `${lead}${now}` : lead); this._detect(); });
   }
 
   _phone() {

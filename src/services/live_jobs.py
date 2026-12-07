@@ -440,10 +440,24 @@ def _image_refs(job: LiveJob) -> list[str]:
     return refs
 
 
+# Modes that change an existing clip, so they need an input video.
+_NEEDS_VIDEO = ("edit", "extend", "upscale")
+
+
 def _video_mode(job: LiveJob, settings: dict[str, str]) -> str:
-    """The studio mode; a text job with a picture becomes image-to-video."""
+    """The studio mode; a text job with a picture becomes image-to-video.
+
+    So does a job left on a mode that needs a base video (a saved "edit")
+    when it brings a picture and no video: Animate on a picture must make a
+    video from it, not fail asking for a clip to edit.
+    """
     mode = settings.get("mode") or "t2v"
-    if mode == "t2v" and (job_inputs(job, "first_frame") or job.source_uri):
+    picture = job_inputs(job, "first_frame") or (
+        job.source_uri and _mime(job.source_uri).startswith("image/")
+    )
+    if mode == "t2v" and picture:
+        return "i2v"
+    if mode in _NEEDS_VIDEO and picture and not job_inputs(job, "video"):
         return "i2v"
     return mode
 
