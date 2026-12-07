@@ -47,6 +47,7 @@ def config_panel():
                     gap=5,
                     align_items="top",
                     width="100%",
+                    flex_wrap="wrap",
                 )
             ):
                 me.text(
@@ -60,6 +61,7 @@ def config_panel():
                     gap=5,
                     align_items="top",
                     width="100%",
+                    flex_wrap="wrap",
                 )
             ):
                 me.checkbox(
@@ -74,6 +76,7 @@ def config_panel():
                     gap=5,
                     align_items="top",
                     width="100%",
+                    flex_wrap="wrap",
                 )
             ):
                 me.select(
@@ -112,6 +115,7 @@ def config_panel():
                     gap=5,
                     align_items="top",
                     width="100%",
+                    flex_wrap="wrap",
                 )
             ):
                 me.text(
@@ -125,6 +129,7 @@ def config_panel():
                     gap=5,
                     align_items="top",
                     width="100%",
+                    flex_wrap="wrap",
                 )
             ):
                 me.select(
@@ -155,6 +160,7 @@ def config_panel():
                     gap=5,
                     align_items="top",
                     width="100%",
+                    flex_wrap="wrap",
                 )
             ):
                 me.text(
@@ -172,7 +178,9 @@ def config_panel():
                     padding=me.Padding(top=16, left=16),
                     background=me.theme_var("secondary-container"),
                     outline="none",
-                    width="1200px",
+                    width="100%",
+                    min_width=0,
+                    box_sizing="border-box",
                     overflow_y="auto",
                     border=me.Border.all(
                         me.BorderSide(style="none"),
@@ -190,6 +198,7 @@ def config_panel():
                     gap=5,
                     align_items="top",
                     width="100%",
+                    flex_wrap="wrap",
                     margin=me.Margin(top=10),
                 )
             ):
@@ -253,6 +262,7 @@ def config_panel():
                     gap=5,
                     align_items="top",
                     width="100%",
+                    flex_wrap="wrap",
                     margin=me.Margin(top=10),
                 )
             ):
