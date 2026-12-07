@@ -111,13 +111,13 @@ def lyria_page():
 
 PURPOSE = "Compose music and songs from a description, with optional lyrics."
 
-# Model chip order: newest first.
-_MODEL_ORDER = ["3-pro-preview", "3-clip-preview", "2"]
-
-
 def _ordered_models():
-    rank = {v: i for i, v in enumerate(_MODEL_ORDER)}
-    return sorted(LYRIA_MODELS, key=lambda m: rank.get(m.version_id, len(rank)))
+    """Lyria models in the pickers' order: Recommended first (audit M1)."""
+    from services.studio_options import model_choices
+
+    names = [m.value for m in model_choices("music")[0]]
+    found = [get_lyria_model_config(n) for n in names]
+    return [m for m in found if m] or list(LYRIA_MODELS)
 
 
 def lyria_content(app_state: me.state):
@@ -296,6 +296,9 @@ def _render_music_references():
 
 def _music_chips(pagestate: PageState, model_config):
     """Setting chips in the composer row."""
+    from services.studio_options import model_hints, with_badge
+
+    badges = model_hints("music")
     chip_menu(
         key="music_chip_model",
         label="Model",
@@ -305,7 +308,10 @@ def _music_chips(pagestate: PageState, model_config):
             (
                 m.version_id,
                 m.display_name,
-                "Songs with lyrics" if m.supports_lyrics else "Instrumental clips",
+                with_badge(
+                    badges.get(m.model_name, ""),
+                    "Songs with lyrics" if m.supports_lyrics else "Instrumental clips",
+                ),
             )
             for m in _ordered_models()
         ),

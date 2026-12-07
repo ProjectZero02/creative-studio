@@ -361,21 +361,20 @@ def _render_attachments():
 
 def _image_chips(state: "PageState", model_config):
     """Setting chips and attach buttons in the composer row."""
-    from config.gemini_image_models import GEMINI_IMAGE_MODELS
+    from config.gemini_image_models import get_gemini_image_model_config
+    from services.studio_options import picker_options
+
+    def usual(m) -> str:
+        cfg = get_gemini_image_model_config(m.value)
+        return f"Usually ~{cfg.typical_generation_seconds}s" if cfg else ""
 
     chip_menu(
         key="img_chip_model",
         label="Model",
         icon="model",
         value=state.selected_model,
-        options=chip_options(
-            (
-                m.model_name,
-                m.display_name,
-                f"Usually ~{m.typical_generation_seconds}s",
-            )
-            for m in GEMINI_IMAGE_MODELS
-        ),
+        # Recommended first, then strongest to lightest, with cost (audit M1).
+        options=chip_options(picker_options("image", hints=usual)),
         on_change=on_chip_image_model,
     )
     aspects = (

@@ -221,6 +221,14 @@ def voice_content():
             me.button("Close", on_click=close_info_dialog, type="flat")
 
 
+def _engine_choices() -> list[tuple[str, str, str]]:
+    """(value, label, hint) for the model chip, in the pickers' order."""
+    from services.studio_options import picker_options
+
+    rows = [r for r in picker_options("voice") if is_known_engine(r[0])]
+    return rows or engine_options()
+
+
 def _voice_chips(state: VoiceState, chirp: bool, dialogue: bool):
     """Setting chips in the composer row. Chirp-only chips appear for Chirp."""
     voice_options = chip_options(VOICES)
@@ -229,7 +237,8 @@ def _voice_chips(state: VoiceState, chirp: bool, dialogue: bool):
         label="Model",
         icon="model",
         value=state.engine,
-        options=chip_options(engine_options()),
+        # Recommended first, then strongest to lightest, with cost (audit M1).
+        options=chip_options(_engine_choices()),
         on_change=on_chip_engine,
     )
     if dialogue:
