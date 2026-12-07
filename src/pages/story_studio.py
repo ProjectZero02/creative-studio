@@ -1507,9 +1507,14 @@ def on_generate_scenario(e: me.ClickEvent):
         existing = get_store().get(s.story_id, owner) if s.story_id else None
         old_set = existing.set_id if existing else ""
         old_refs = existing.references_json if existing else ""
+        # A new look (audit S9): the old brief, visual grammar and set all
+        # carry the old style into the prompts, so none of them is kept.
+        restyled = existing is not None and "style" in setup_view.setup_changes(s, existing)
         story = existing or Story()
-        if story.idea != idea:
-            story.brief = ""  # a new idea: Gemini writes a new brief
+        if story.idea != idea or restyled:
+            story.brief = ""  # a new idea or look: Gemini writes a new brief
+        if restyled:
+            story.visual_grammar = ""
         story.input_mode = s.input_mode if s.input_mode in ("idea", "script") else "idea"
         story.raw_script = s.raw_script if story.input_mode == "script" else ""
         story.one_take = setup_view.one_take_of(s)
@@ -1543,7 +1548,9 @@ def on_generate_scenario(e: me.ClickEvent):
         picked = s.create_set_id
         if picked and get_set_store().get(picked, owner) is None:
             picked = ""
-        if refs and old_set and not picked and story.references_json == old_refs:
+        if restyled and picked == old_set:
+            picked = ""  # the old set was made in the old style; a set picked by hand stays
+        if refs and old_set and not picked and story.references_json == old_refs and not restyled:
             # Same references as last time: keep the set made from them
             # instead of saving another copy.
             story.set_id = old_set
