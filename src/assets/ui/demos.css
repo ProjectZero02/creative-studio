@@ -360,3 +360,7 @@ html body .gm-demo-bar-sticky {
   padding: 10px 12px; border-radius: 16px;
   background: var(--gm-glass-solid); box-shadow: var(--gm-glass-shadow);
 }
+/* A chooser dialog opened from a demo action row: the row's full-width
+   button rules must not reach the buttons and switch inside the dialog. */
+html body .gm-demo-actions [style*="position: fixed"] :is(button, .mat-mdc-button-base) { width: auto; }
+html body .gm-demo-actions [style*="position: fixed"] .mdc-switch { width: 52px; height: auto; padding: 0; }
