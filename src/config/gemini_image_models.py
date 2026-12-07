@@ -17,6 +17,14 @@
 from dataclasses import dataclass, field
 
 
+# The thinnest shapes. Probed live on 2026-12-07 (scripts/spikes/
+# image_ratio_probe.py, 1K): every model returns them, but Nano Banana 2.1
+# with Google Search grounding ran out of tokens at 1:8 (finish reason
+# MAX_TOKENS, no image) and worked with search off. So search is turned off
+# for these shapes (models/gemini.py).
+NO_SEARCH_RATIOS = frozenset({"1:8", "8:1", "1:4", "4:1"})
+
+
 @dataclass
 class GeminiImageModelConfig:
     """Configuration for a specific Gemini Image Generation model version."""
@@ -183,7 +191,8 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
         # stays False. See nanobanana-2.1-spike-2026-10-06.md.
         requires_base_url=False,
         # Doc: 15 aspect ratios, including 9:21. Ordered to match the sibling
-        # gemini-3.1-flash-image entry, with the 2.1-only 9:21 appended.
+        # gemini-3.1-flash-image entry, with the 2.1-only 9:21 appended. The
+        # extreme ones were probed live (see NO_SEARCH_RATIOS).
         supported_aspect_ratios=[
             "1:1",
             "3:2",
