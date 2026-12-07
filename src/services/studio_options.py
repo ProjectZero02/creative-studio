@@ -755,6 +755,7 @@ def _voice_fields() -> list[dict]:
         engine_supports_dialogue,
         is_chirp,
         languages_for,
+        voice_hint,
     )
 
     models, d = model_options("voice")
@@ -776,7 +777,8 @@ def _voice_fields() -> list[dict]:
             "default": start if start in codes else codes[0],
             "options": _opts((code, name) for name, code in by_name),
         }
-    voices = _opts((v, v) for v in VOICES)
+    # The name, with Google's one-word style as the hint ("Aoede · Breezy").
+    voices = [{**o, "hint": voice_hint(o["value"])} for o in _opts((v, v) for v in VOICES)]
     out = [
         _field("model", d, models),
         _field("voice", DEFAULT_VOICE, voices),

@@ -50,6 +50,23 @@ LEGACY_ENGINE_FOR_ROUTE = {
 }
 
 VOICES = list(GEMINI_TTS_VOICES)
+
+
+def voice_style(name: str) -> str:
+    """The voice's one-word style in English ("Breezy"), or ""."""
+    from config.gemini_tts import GEMINI_TTS_VOICE_STYLES
+
+    return GEMINI_TTS_VOICE_STYLES.get(name, "")
+
+
+def voice_hint(name: str) -> str:
+    """The voice's style in the site language, for a picker hint ("" if none)."""
+    style = voice_style(name)
+    if not style:
+        return ""
+    from common.i18n import tr
+
+    return tr(f"voice.style.{style.lower()}", style)
 DEFAULT_VOICE = "Kore"
 DEFAULT_SECOND_VOICE = "Puck"
 DEFAULT_LANGUAGE = "en-US"

@@ -74,6 +74,7 @@ from config.voice import (
     is_known_engine,
     languages_for,
     sample_script,
+    voice_hint,
 )
 from models.gemini import rewriter
 from models.voice import VoiceRequest, describe, synthesize_voice, validate
@@ -231,7 +232,8 @@ def _engine_choices() -> list[tuple[str, str, str]]:
 
 def _voice_chips(state: VoiceState, chirp: bool, dialogue: bool):
     """Setting chips in the composer row. Chirp-only chips appear for Chirp."""
-    voice_options = chip_options(VOICES)
+    # The name, with Google's one-word style as the hint (audit M5).
+    voice_options = chip_options((v, v, voice_hint(v)) for v in VOICES)
     chip_menu(
         key="voice_chip_engine",
         label="Model",
@@ -247,7 +249,7 @@ def _voice_chips(state: VoiceState, chirp: bool, dialogue: bool):
             label=f"Voice for {state.speaker_a}",
             icon="voice",
             value=state.voice,
-            options=chip_options((v, f"{state.speaker_a}: {v}") for v in VOICES),
+            options=chip_options((v, f"{state.speaker_a}: {v}", voice_hint(v)) for v in VOICES),
             on_change=on_chip_voice,
         )
         chip_menu(
@@ -255,7 +257,7 @@ def _voice_chips(state: VoiceState, chirp: bool, dialogue: bool):
             label=f"Voice for {state.speaker_b}",
             icon="voice",
             value=state.voice_b,
-            options=chip_options((v, f"{state.speaker_b}: {v}") for v in VOICES),
+            options=chip_options((v, f"{state.speaker_b}: {v}", voice_hint(v)) for v in VOICES),
             on_change=on_chip_voice_b,
         )
     else:

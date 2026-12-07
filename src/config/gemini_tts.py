@@ -108,6 +108,41 @@ GEMINI_TTS_VOICES = [
     "Umbriel", "Vindemiatrix", "Zephyr", "Zubenelgenubi",
 ]
 
+# Google's published one-word style for each voice (Gemini TTS voice list),
+# shown beside the name in every voice picker ("Aoede · Breezy").
+GEMINI_TTS_VOICE_STYLES = {
+    "Achernar": "Soft",
+    "Achird": "Friendly",
+    "Algenib": "Gravelly",
+    "Algieba": "Smooth",
+    "Alnilam": "Firm",
+    "Aoede": "Breezy",
+    "Autonoe": "Bright",
+    "Callirrhoe": "Easy-going",
+    "Charon": "Informative",
+    "Despina": "Smooth",
+    "Enceladus": "Breathy",
+    "Erinome": "Clear",
+    "Fenrir": "Excitable",
+    "Gacrux": "Mature",
+    "Iapetus": "Clear",
+    "Kore": "Firm",
+    "Laomedeia": "Upbeat",
+    "Leda": "Youthful",
+    "Orus": "Firm",
+    "Pulcherrima": "Forward",
+    "Puck": "Upbeat",
+    "Rasalgethi": "Informative",
+    "Sadachbia": "Lively",
+    "Sadaltager": "Knowledgeable",
+    "Schedar": "Even",
+    "Sulafat": "Warm",
+    "Umbriel": "Easy-going",
+    "Vindemiatrix": "Gentle",
+    "Zephyr": "Bright",
+    "Zubenelgenubi": "Casual",
+}
+
 GEMINI_TTS_ENCODINGS = {
     "X-SAMPA": "PHONETIC_ENCODING_X_SAMPA",
     "IPA": "PHONETIC_ENCODING_IPA",
