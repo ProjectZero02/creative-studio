@@ -30,9 +30,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from common import demos
+from common import demos, verify_link
 from common import session_auth as sa
-from common import verify_link
 from common.i18n import (
     LANG_COOKIE,
     LANGS,
