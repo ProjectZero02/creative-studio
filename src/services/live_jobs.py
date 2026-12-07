@@ -63,6 +63,7 @@ class LiveJob:
     display_url: str = ""
     mime_type: str = ""
     params: dict[str, Any] = field(default_factory=dict)
+    feature: str = ""  # the product its usage is counted under ("home_chat", "live")
     # Visible steps, as the studio pages show them: the stage names, the
     # index of the current one, when the run began and a rough length.
     stages: list[str] = field(default_factory=list)
@@ -201,6 +202,7 @@ class LiveJobs:
         source: LiveJob | None = None,
         params: dict[str, Any] | None = None,
         run_async: bool = True,
+        feature: str = "",
     ) -> LiveJob:
         if kind not in KINDS:
             raise ValueError(f"Unknown job kind: {kind}")
@@ -230,6 +232,7 @@ class LiveJobs:
                 source_job=source.handle if source else "",
                 source_uri=(source.gcs_uri or source.display_url) if source else "",
                 params=dict(params or {}),
+                feature=feature,
             )
             job.on_progress = lambda: self._emit(job)
             try:
@@ -291,7 +294,7 @@ class LiveJobs:
             from common import usage
 
             runner = (self._runners or default_runners())[job.kind]
-            with usage.acting_for(job.owner):
+            with usage.acting_for(job.owner, feature=job.feature):
                 result = runner(job)
             job.gcs_uri = result.gcs_uri
             job.display_url = result.display_url
