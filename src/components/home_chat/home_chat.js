@@ -1047,8 +1047,8 @@ class GmHomeChat extends LitElement {
       <span class="pl">${f.label}</span><b>${this._show(f)}</b>${svg(ICON.caret, 16)}</button>`;
   }
 
-  /** The row under the box: mode, the type's main settings, Model at the end. */
-  _settingsRow() {
+  /** The mode chip (Auto, or the type being made), right of "+" in the box. */
+  _modeChip() {
     const S = this._s;
     const mode = this._mode;
     const kinds = this._kinds.filter((k) => this._options[k.kind]);
@@ -1057,12 +1057,7 @@ class GmHomeChat extends LitElement {
       ...kinds.map((k) => ({ label: k.label, hint: k.desc, icon: kindIcon(k.kind), checked: mode === k.kind, run: () => this._setLock(k.kind) })),
     ];
     const detected = mode && !this._lock;
-    const fields = mode ? this._fields(mode).filter((f) => f.tier !== 'advanced' && (f.type !== 'select' || f.options.length > 1)) : [];
-    const model = fields.find((f) => f.name === 'model');
-    const rest = fields.filter((f) => f !== model && (f.type === 'select' || f.type === 'toggle'))
-      .sort((a, b) => (b.name === 'mode') - (a.name === 'mode'));
-    return html`<div class="under" role="group" aria-label=${S.settings || 'Settings'}>
-      <span class="mode-wrap">
+    return html`<span class="mode-wrap">
         <button type="button" class="pill mode ${mode ? 'set' : ''}" data-menu="mode" aria-haspopup="menu"
           @click=${(e) => this._openMenu(e, 'mode', modeItems, { title: S.kinds || 'What to make', width: 260 })}
           title=${detected ? (S.t_detected || 'You wrote “{word}”').replace('{word}', this._auto.word) : (S.kinds || 'What to make')}>
@@ -1070,7 +1065,19 @@ class GmHomeChat extends LitElement {
           ${detected ? html`<span class="auto-tag">${S.detected || 'auto'}</span>` : nothing}${svg(ICON.caret, 16)}
         </button>
         ${mode ? html`<button type="button" class="pill-x" @click=${() => this._clearMode()} aria-label=${S.clear_mode || 'Back to chat'} title=${S.clear_mode || 'Back to chat'}>${svg(ICON.close, 14)}</button>` : nothing}
-      </span>
+      </span>`;
+  }
+
+  /** The row under the box: the type's main settings, Model at the end. */
+  _settingsRow() {
+    const S = this._s;
+    const mode = this._mode;
+    const fields = mode ? this._fields(mode).filter((f) => f.tier !== 'advanced' && (f.type !== 'select' || f.options.length > 1)) : [];
+    const model = fields.find((f) => f.name === 'model');
+    const rest = fields.filter((f) => f !== model && (f.type === 'select' || f.type === 'toggle'))
+      .sort((a, b) => (b.name === 'mode') - (a.name === 'mode'));
+    if (!model && !rest.length) return nothing;
+    return html`<div class="under" role="group" aria-label=${S.settings || 'Settings'}>
       ${rest.map((f) => this._pill(mode, f))}
       ${model ? html`<span class="grow"></span>${this._pill(mode, model, 'end')}` : nothing}
     </div>`;
@@ -1081,7 +1088,7 @@ class GmHomeChat extends LitElement {
   _plusMenu(e) {
     const S = this._s;
     const mode = this._mode;
-    const items = [{ label: S.add_files || 'Add files or photos', icon: ICON.attach, hint: 'Ctrl+U', run: () => this._pick('') }];
+    const items = [{ label: S.add_files || 'Add files or photos', icon: ICON.attach, run: () => this._pick('') }];
     if (mode) {
       this._slots(mode).forEach((s) => items.push({ label: `${S.add || 'Add'} ${s.label.toLowerCase()}`, icon: /video/.test(s.accept || '') ? ICON.video : ICON.image, run: () => this._pick(s.name) }));
     }
@@ -1091,10 +1098,12 @@ class GmHomeChat extends LitElement {
       done.forEach((j) => items.push({ label: `${S.use || 'Use'} ${j.handle}`, hint: j.prompt ? j.prompt.slice(0, 48) : '', icon: ICON.image, run: () => this._useRef(j) }));
     }
     const adv = mode ? this._fields(mode).filter((f) => f.tier === 'advanced') : [];
-    items.push({ sep: true });
-    if (adv.length) items.push({ label: S.advanced || 'Advanced settings', icon: ICON.tune, more: true, hint: this._advChanged(mode) ? (S.changed || 'Changed') : '', run: () => { this._adv = true; } });
+    const tail = [];
+    if (adv.length) tail.push({ label: S.advanced || 'Advanced settings', icon: ICON.tune, more: true, hint: this._advChanged(mode) ? (S.changed || 'Changed') : '', run: () => { this._adv = true; } });
     const k = this._kinds.find((x) => x.kind === mode);
-    if (k && k.href) items.push({ label: S.open_studio || 'Open full studio', icon: ICON.open, run: () => this._openFull(k) });
+    if (k && k.href) tail.push({ label: S.open_studio || 'Open full studio', icon: ICON.open, run: () => this._openFull(k) });
+    // A line only between groups, never under the last item.
+    if (tail.length) items.push({ sep: true }, ...tail);
     this._openMenu(e, 'plus', items, { width: 280 });
   }
 
@@ -1376,11 +1385,6 @@ class GmHomeChat extends LitElement {
 
   _onKey(e) {
     const ta = e.target;
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'u' || e.key === 'U')) {
-      e.preventDefault();
-      this._pick('');
-      return;
-    }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       this._send();
@@ -1489,6 +1493,7 @@ class GmHomeChat extends LitElement {
         <div class="row">
           <button class="icon plus ${this._advChanged(mode) ? 'dot-on' : ''}" type="button" data-menu="plus" aria-haspopup="menu"
             @click=${(e) => this._plusMenu(e)} aria-label=${S.more || 'Add files and more'} title=${S.more || 'Add files and more'}>${svg(ICON.plus, 22)}</button>
+          ${this._modeChip()}
           <span class="hint ${empty && how ? 'shown' : ''}" aria-hidden="true">
             <span class="hl">${mode ? (S.format_label || 'Format:') : (S.hint_label || 'Hint:')}</span><span class="how">${how}</span>
           </span>
