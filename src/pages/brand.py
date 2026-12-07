@@ -423,7 +423,7 @@ def brand_content(embedded: bool = False):
             header(
                 "Brands",
                 "palette",
-                description="Logos, colours and tone, applied to films and images.",
+                description="Logos, colours and tone for images, videos, films and demos.",
             )
         if not s.loaded:
             me.progress_spinner()

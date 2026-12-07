@@ -48,7 +48,9 @@ AR_TEXT: dict[str, str] = {
     "Go home": "الذهاب إلى الرئيسية",
     # Brands (pages/brand.py)
     "Brands": "العلامات التجارية",
-    "Logos, colours and tone, applied to films and images.": "الشعارات والألوان والنبرة، تُطبَّق على الأفلام والصور.",
+    "Logos, colours and tone for images, videos, films and demos.": "الشعارات والألوان والنبرة للصور والفيديوهات والأفلام والعروض.",
+    "Adds the brand's colours and tone to the prompt": "يضيف ألوان العلامة ونبرتها إلى الوصف",
+    "Draw the brand logo on the video": "إظهار شعار العلامة على الفيديو",
     "New brand": "علامة جديدة",
     "Untitled brand": "علامة بلا اسم",
     "Make default": "تعيين كافتراضية",
