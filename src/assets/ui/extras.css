@@ -4,13 +4,17 @@
  */
 
 /* Usage page (/usage). */
-.gm-usage { display: flex; flex-direction: column; gap: 16px; max-width: 1040px; }
+.gm-usage { display: flex; flex-direction: column; gap: 16px; max-width: 1040px; container-type: inline-size; }
 /* Filters on top: the period, then (admins) whose usage. */
 .gm-usage-filters { display: flex; flex-direction: column; gap: 10px; }
 .gm-usage-filters .gm-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .gm-usage-filters .mat-mdc-form-field-subscript-wrapper { display: none; }
-/* Four totals side by side (two per row on phones). */
-.gm-usage-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+/* Four totals side by side; two by two when the usage area is narrow
+   (phones, or inside Settings next to its menu), never three and one. */
+.gm-usage-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@container (max-width: 680px) {
+  .gm-usage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .gm-usage-stat.is-warn .gm-usage-stat-value { color: var(--sys-error); }
 /* Same quiet glass card as Settings (.gm-set-card), not a bright outline. */
 .gm-usage-stat, .gm-usage-card {
