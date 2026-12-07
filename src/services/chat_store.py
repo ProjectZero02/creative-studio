@@ -19,6 +19,11 @@ gitignored ``.local/`` folder in demo mode. Same rule as Story Studio
 (services/story_store.py): a chat or project is visible and writable only by
 the email that created it, and someone else's id reads as "not found".
 
+Sharing is view-only: the owner may list colleagues' emails in
+``shared_with``. They can read the chat or project (a shared project shows
+its chats too) and see it under "Shared with me", but every write stays with
+the owner. Saves keep the stored list, so only ``share``/``unshare`` change it.
+
 Deleting a project never deletes chats: they move back to "no project".
 """
 
@@ -52,6 +57,8 @@ MAX_JOB_IDS = 500  # job ids per chat
 MAX_TITLE = 80
 MAX_NAME = 60
 LIST_LIMIT = 300  # most chats/projects one list call returns
+MAX_SHARES = 50  # people one chat or project is shared with
+MAX_EMAIL = 320
 TITLE_WORDS = 6
 ROLES = ("user", "assistant")
 
@@ -139,6 +146,21 @@ def _clean_trace(raw: Any) -> list[dict]:
     return out
 
 
+def email_key(value: Any) -> str:
+    """An email as stored in ``shared_with`` (trimmed, lower case)."""
+    return _text(value, MAX_EMAIL).strip().lower()
+
+
+def clean_shared(raw: Any) -> list[str]:
+    """The ``shared_with`` list: unique emails, in order, at most MAX_SHARES."""
+    out: list[str] = []
+    for value in raw if isinstance(raw, list) else []:
+        email = email_key(value)
+        if email and "@" in email and email not in out:
+            out.append(email)
+    return out[:MAX_SHARES]
+
+
 def clean_messages(raw: Any) -> list[dict]:
     rows = [m for m in (clean_message(r) for r in (raw or [])) if m]
     return rows[-MAX_MESSAGES:]
@@ -155,6 +177,7 @@ def clean_chat(raw: dict) -> dict:
         "title_source": source if source in ("auto", "user") else "auto",
         "project_id": _text(raw.get("project_id"), 64),
         "pinned": bool(raw.get("pinned")),
+        "shared_with": clean_shared(raw.get("shared_with")),
         "messages": clean_messages(
             raw.get("messages") if isinstance(raw.get("messages"), list) else []
         ),
@@ -172,6 +195,7 @@ def clean_project(raw: dict) -> dict:
         "id": _text(raw.get("id"), 64) or new_id(),
         "owner": _text(raw.get("owner"), 320),
         "name": " ".join(_text(raw.get("name"), MAX_NAME).split()),
+        "shared_with": clean_shared(raw.get("shared_with")),
         "created_at": _text(raw.get("created_at"), 40),
         "updated_at": _text(raw.get("updated_at"), 40),
     }
@@ -323,6 +347,12 @@ class ChatStore(Protocol):
     def get_project(self, project_id: str, owner: str) -> dict | None: ...
     def save_project(self, project: dict, owner: str) -> dict: ...
     def delete_project(self, project_id: str, owner: str) -> bool: ...
+    def view_chat(self, chat_id: str, viewer: str) -> dict | None: ...
+    def view_project(self, project_id: str, viewer: str) -> dict | None: ...
+    def project_chats(self, project: dict) -> list[dict]: ...
+    def shared_with_me(self, viewer: str) -> dict: ...
+    def share(self, kind: str, doc_id: str, owner: str, email: str) -> dict: ...
+    def unshare(self, kind: str, doc_id: str, owner: str, email: str) -> dict: ...
 
 
 def _newest_first(rows: list[dict]) -> list[dict]:
@@ -331,8 +361,8 @@ def _newest_first(rows: list[dict]) -> list[dict]:
 
 class _OwnedStore:
     """Owner rules shared by both stores. Subclasses provide raw document I/O:
-    ``_load(kind, id)``, ``_put(kind, doc)``, ``_remove(kind, id)`` and
-    ``_by_owner(kind, owner, project_id)``.
+    ``_load(kind, id)``, ``_put(kind, doc)``, ``_remove(kind, id)``,
+    ``_by_owner(kind, owner, project_id)`` and ``_shared_to(kind, email)``.
     """
 
     def __init__(self):
@@ -351,6 +381,9 @@ class _OwnedStore:
     def _by_owner(
         self, kind: str, owner: str, project_id: str | None = None
     ) -> list[dict]:
+        raise NotImplementedError
+
+    def _shared_to(self, kind: str, email: str) -> list[dict]:
         raise NotImplementedError
 
     # -- helpers --------------------------------------------------------
@@ -396,6 +429,8 @@ class _OwnedStore:
                 raise ValueError("Unknown project")
             now = now_iso()
             doc["owner"] = owner
+            # Only share()/unshare() change who can see it.
+            doc["shared_with"] = clean_shared((existing or {}).get("shared_with"))
             doc["created_at"] = (
                 (existing or {}).get("created_at") or doc["created_at"] or now
             )
@@ -431,6 +466,7 @@ class _OwnedStore:
             existing = self._check_write(PROJECTS, doc["id"], owner)
             now = now_iso()
             doc["owner"] = owner
+            doc["shared_with"] = clean_shared((existing or {}).get("shared_with"))
             doc["created_at"] = (
                 (existing or {}).get("created_at") or doc["created_at"] or now
             )
@@ -453,6 +489,99 @@ class _OwnedStore:
                     self._put(CHATS, chat)
             self._remove(PROJECTS, project_id)
         return True
+
+    # -- view-only sharing ----------------------------------------------
+    @staticmethod
+    def _shared_with(raw: dict, viewer: str) -> bool:
+        key = email_key(viewer)
+        return bool(key) and key in clean_shared(raw.get("shared_with"))
+
+    def view_project(self, project_id: str, viewer: str) -> dict | None:
+        """The project if ``viewer`` owns it or it is shared with them."""
+        if not project_id or not viewer:
+            return None
+        raw = self._load(PROJECTS, project_id)
+        if not raw or not raw.get("owner"):
+            return None
+        if owns(raw.get("owner"), viewer) or self._shared_with(raw, viewer):
+            return clean_project(raw)
+        return None
+
+    def view_chat(self, chat_id: str, viewer: str) -> dict | None:
+        """The chat if ``viewer`` owns it, it is shared with them, or it sits
+        in a project of the same owner that is shared with them."""
+        if not chat_id or not viewer:
+            return None
+        raw = self._load(CHATS, chat_id)
+        if not raw or not raw.get("owner"):
+            return None
+        if owns(raw.get("owner"), viewer) or self._shared_with(raw, viewer):
+            return clean_chat(raw)
+        project_id = raw.get("project_id")
+        if project_id:
+            project = self._load(PROJECTS, project_id)
+            if (
+                project
+                and owns(project.get("owner"), raw.get("owner"))
+                and self._shared_with(project, viewer)
+            ):
+                return clean_chat(raw)
+        return None
+
+    def project_chats(self, project: dict) -> list[dict]:
+        """Full chats in ``project`` (one from view_project), newest first."""
+        owner = project.get("owner") or ""
+        return self.list_chats(owner, project.get("id") or "")
+
+    def shared_with_me(self, viewer: str) -> dict:
+        """``{"chats", "projects"}`` other people shared with ``viewer``."""
+        key = email_key(viewer)
+        if not key:
+            return {"chats": [], "projects": []}
+        found = {}
+        for kind, clean in ((CHATS, clean_chat), (PROJECTS, clean_project)):
+            rows = [clean(d) for d in self._shared_to(kind, key)]
+            rows = [
+                r
+                for r in rows
+                if r["owner"]
+                and not owns(r["owner"], viewer)
+                and key in r["shared_with"]
+            ]
+            found[kind] = _newest_first(rows)[:LIST_LIMIT]
+        return {"chats": found[CHATS], "projects": found[PROJECTS]}
+
+    def _set_shared(
+        self, kind: str, doc_id: str, owner: str, email: str, add: bool
+    ) -> dict:
+        key = email_key(email)
+        if not key or "@" not in key:
+            raise ValueError("Enter an email address.")
+        clean = clean_chat if kind == CHATS else clean_project
+        with self._lock:
+            raw = self._owned(kind, doc_id, owner)
+            if not raw:
+                raise ChatAccessError("You can only share your own chats.")
+            doc = clean(raw)
+            people = [e for e in doc["shared_with"] if e != key]
+            if add:
+                if email_key(doc["owner"]) == key:
+                    raise ValueError("That is you.")
+                if len(people) >= MAX_SHARES:
+                    raise ValueError("Shared with too many people.")
+                people.append(key)
+            doc["shared_with"] = people
+            # Sharing keeps the chat's place in Recents (updated_at stays).
+            self._put(kind, doc)
+        return doc
+
+    def share(self, kind: str, doc_id: str, owner: str, email: str) -> dict:
+        """Let ``email`` view the chat or project (owner only)."""
+        return self._set_shared(kind, doc_id, owner, email, True)
+
+    def unshare(self, kind: str, doc_id: str, owner: str, email: str) -> dict:
+        """Take ``email``'s view away (owner only)."""
+        return self._set_shared(kind, doc_id, owner, email, False)
 
 
 class LocalChatStore(_OwnedStore):
@@ -511,6 +640,15 @@ class LocalChatStore(_OwnedStore):
             and (project_id is None or r.get("project_id") == project_id)
         ]
 
+    def _shared_to(self, kind: str, email: str) -> list[dict]:
+        with self._lock:
+            rows = list(self._read(kind).values())
+        return [
+            r
+            for r in rows
+            if isinstance(r, dict) and email in clean_shared(r.get("shared_with"))
+        ]
+
 
 class FirestoreChatStore(_OwnedStore):
     """Firestore store. Queries are filtered by owner on the server."""
@@ -559,6 +697,16 @@ class FirestoreChatStore(_OwnedStore):
         )
         if project_id is not None:
             query = query.where(filter=FieldFilter("project_id", "==", project_id))
+        return [d.to_dict() or {} for d in query.limit(LIST_LIMIT).stream()]
+
+    def _shared_to(self, kind: str, email: str) -> list[dict]:
+        if not email:
+            return []
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        query = self.db.collection(self.collections[kind]).where(
+            filter=FieldFilter("shared_with", "array_contains", email),
+        )
         return [d.to_dict() or {} for d in query.limit(LIST_LIMIT).stream()]
 
 
