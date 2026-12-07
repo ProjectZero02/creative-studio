@@ -216,18 +216,51 @@ def is_new(model, today: str = "") -> bool:
     return 0 <= (now - start).days < NEW_DAYS
 
 
-def model_badge(model, default, today: str = "") -> dict:
+def model_used_key(model_name: str) -> str:
+    """How a used model is remembered (the API id without -preview / -001)."""
+    from config.pricing import model_key
+
+    return model_key(model_name)
+
+
+def used_models() -> set[str]:
+    """Models the signed-in person has generated with (their NEW badge hides).
+
+    Kept on the user record by common/usage.py; empty when unknown.
+    """
+    try:
+        from common import usage
+
+        owner = usage.current_owner()
+        if not owner:
+            import mesop as me
+
+            from state.state import AppState
+
+            owner = me.state(AppState).user_email
+        if not owner or "@" not in owner:
+            return set()
+        from common.user_store import get_user_store
+
+        return set(get_user_store().used_models(owner))
+    except Exception:  # pylint: disable=broad-except
+        return set()
+
+
+def model_badge(model, default, today: str = "", used=None) -> dict:
     """What a picker shows beside a model: ``{"hint", "new", "cost", "ratio"}``.
 
     ``hint`` is "Recommended" for the default, else the cost against it
-    ("2× cost"); a new model adds "NEW" ("NEW · 2× cost").
+    ("2× cost"); a new model adds "NEW" ("NEW · 2× cost") until the person
+    has generated with it (``used``: their used models, see used_models).
     """
     from config import model_rank
 
     recommended = default is not None and model.value == default.value
     ratio = None if recommended else model_rank.cost_ratio(model, default)
-    cost = tr_cost(model_rank.cost_label(ratio))
-    new = is_new(model, today)
+    label = model_rank.cost_label(ratio)
+    cost = tr_cost(label)
+    new = is_new(model, today) and model_used_key(model.model_name) not in (used or ())
     parts = []
     if new:
         parts.append(tr("studio.model.new", "NEW"))
@@ -239,6 +272,12 @@ def model_badge(model, default, today: str = "") -> dict:
         "hint": " · ".join(parts),
         "new": new,
         "cost": cost,
+        # The one-line notice when someone picks a pricier model (Home box).
+        "notice": (
+            tr("studio.model.cost_notice", "This model costs about {figure} the recommended one.", figure=label.removesuffix(" cost"))
+            if ratio is not None and ratio > 1.1
+            else ""
+        ),
         "ratio": round(ratio, 3) if ratio is not None else None,
         "recommended": recommended,
     }
@@ -258,15 +297,17 @@ def model_options(kind: str, labels=None) -> tuple[list[dict], str]:
     ``labels`` maps a model to its label (default: the registry name).
     """
     models, default = model_choices(kind)
+    used = used_models()
     out = []
     for m in models:
         opt = {"value": m.value, "label": tx(labels(m) if labels else m.label)}
-        badge = model_badge(m, default)
-        for key in ("hint", "cost", "ratio"):
+        badge = model_badge(m, default, used=used)
+        for key in ("hint", "cost", "ratio", "notice"):
             if badge[key]:
                 opt[key] = badge[key]
         if badge["new"]:
             opt["new"] = True
+            opt["model"] = model_used_key(m.model_name)  # the Home box hides NEW once used
         if badge["recommended"]:
             opt["recommended"] = True
         out.append(opt)
@@ -276,7 +317,8 @@ def model_options(kind: str, labels=None) -> tuple[list[dict], str]:
 def model_hints(kind: str) -> dict[str, str]:
     """``{model value: badge}`` ("Recommended", "2× cost", "NEW · 2× cost")."""
     models, default = model_choices(kind)
-    return {m.value: model_badge(m, default)["hint"] for m in models}
+    used = used_models()
+    return {m.value: model_badge(m, default, used=used)["hint"] for m in models}
 
 
 def with_badge(badge: str, own: str = "") -> str:
@@ -291,11 +333,12 @@ def picker_options(kind: str, hints=None, labels=None):
     (e.g. "Usually ~30s"), added after it.
     """
     models, default = model_choices(kind)
+    used = used_models()
     return [
         (
             m.value,
             tx(labels(m) if labels else m.label),
-            with_badge(model_badge(m, default)["hint"], hints(m) if hints else ""),
+            with_badge(model_badge(m, default, used=used)["hint"], hints(m) if hints else ""),
         )
         for m in models
     ]
