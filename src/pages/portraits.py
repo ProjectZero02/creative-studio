@@ -72,7 +72,7 @@ config = Default()
 veo_model_name = VeoModelSetup.init()
 
 
-with open("config/about_content.json", "r") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     MOTION_PORTRAITS_INFO = next(
         (s for s in about_content["sections"] if s.get("id") == "motion_portraits"), None

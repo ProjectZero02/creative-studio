@@ -67,7 +67,7 @@ class PageState:
     info_dialog_open: bool = False
 
 
-with open("config/about_content.json", "r") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     CHARACTER_CONSISTENCY_INFO = next(
         (s for s in about_content["sections"] if s.get("id") == "character_consistency"), None

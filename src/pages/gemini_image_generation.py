@@ -257,7 +257,7 @@ on_prompt_blur = get_on_prompt_blur(PageState)
 on_thumbnail_click = get_on_thumbnail_click(PageState)
 
 
-with open("config/about_content.json") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     NANO_BANANA_INFO = next(
         (

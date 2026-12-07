@@ -108,7 +108,7 @@ from components.page_scaffold import page_frame, page_scaffold
 from components.dialog import dialog
 import json
 
-with open("config/about_content.json", "r") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     OBJECT_ROTATION_INFO = next(
         (s for s in about_content["sections"] if s.get("id") == "object_rotation"),

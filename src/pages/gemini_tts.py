@@ -45,7 +45,7 @@ from pages.voice import legacy_on_load, voice_content
 from state.state import AppState
 
 # Load about content from JSON
-with open("config/about_content.json", "r") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     GEMINI_TTS_INFO = next(
         (s for s in about_content["sections"] if s.get("id") == "gemini-tts"), None
