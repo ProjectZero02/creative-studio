@@ -585,7 +585,8 @@ EN: dict[str, str] = {
     "chatnav.move": "Move to project",
     "chatnav.no_project": "Remove from project",
     "chatnav.delete": "Delete",
-    "chatnav.confirm_delete": "Click again to delete",
+    "chatnav.deleted": "Chat deleted",
+    "chatnav.undo": "Undo",
     "chatnav.confirm_delete_project": "Delete? Chats stay",
 }
 
@@ -1118,7 +1119,8 @@ AR: dict[str, str] = {
     "chatnav.move": "نقل إلى مشروع",
     "chatnav.no_project": "إزالة من المشروع",
     "chatnav.delete": "حذف",
-    "chatnav.confirm_delete": "انقر مرة أخرى للحذف",
+    "chatnav.deleted": "تم حذف المحادثة",
+    "chatnav.undo": "تراجع",
     "chatnav.confirm_delete_project": "حذف؟ تبقى المحادثات",
 }
 
