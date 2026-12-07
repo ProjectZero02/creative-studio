@@ -32,6 +32,7 @@ from common import brand_kit
 from common.i18n import tx
 from common.storage import store_to_gcs
 from common.utils import create_display_url
+from components.color_picker.color_picker import color_picker, picked_value
 from components.header import header
 from components.icon_action.icon_action import clicked_value, icon_action
 from components.page_scaffold import page_frame, page_scaffold
@@ -67,6 +68,7 @@ class BrandState:
     error: str = ""
     confirm_delete: str = ""
     form_key: int = 0  # re-mounts the inputs after a load
+    logo_colors_json: str = "[]"  # swatches from the logo, for the picker
 
 
 def _owner() -> str:
@@ -94,10 +96,35 @@ def _refresh(s: BrandState) -> None:
     s.brands_json = json.dumps(brand_kit.list_brands(_owner()))
 
 
+def _logo_bytes(uri: str) -> bytes:
+    if uri.startswith("local://"):
+        from services.story_service import local_path
+
+        with open(local_path(uri), "rb") as f:
+            return f.read()
+    if uri.startswith("gs://"):
+        from common.storage import download_from_gcs
+
+        return download_from_gcs(uri)
+    return b""
+
+
+def _swatches(uri: str, data: bytes = b"") -> str:
+    """The logo's main colours as JSON, for the picker ("[]" on any failure)."""
+    if not uri and not data:
+        return "[]"
+    try:
+        return json.dumps(brand_kit.logo_colors(data or _logo_bytes(uri)))
+    except Exception:  # pylint: disable=broad-except
+        logger.info("Brands: could not read logo colours", exc_info=True)
+        return "[]"
+
+
 def _open(s: BrandState, brand_id: str) -> None:
     brand = next((b for b in _brands(s) if b["id"] == brand_id), None)
     s.editing = brand["id"] if brand else NEW
     s.kit_json = json.dumps(brand_kit.clean(brand))
+    s.logo_colors_json = _swatches(brand["logo_uri"] if brand else "")
     s.saved = False
     s.error = ""
     s.confirm_delete = ""
@@ -124,6 +151,7 @@ def _close(s: BrandState) -> None:
     s.kit_json = ""
     s.error = ""
     s.confirm_delete = ""
+    s.logo_colors_json = "[]"
 
 
 def on_pick(e: me.ClickEvent):
@@ -184,14 +212,13 @@ def on_color(e: me.InputBlurEvent):
     _set(s, {**kit, "colors": colors})
 
 
-def on_add_color(e: me.ClickEvent):  # pylint: disable=unused-argument
+def on_pick_color(e: me.WebEvent):
+    """The picker's Add: only now is the colour added (up to MAX_COLORS)."""
     s = me.state(BrandState)
     kit = _kit(s)
-    if len(kit["colors"]) < brand_kit.MAX_COLORS:
-        for c in ("#1a73e8", "#202124", "#fbbc04", "#34a853", "#ea4335", "#9aa0a6"):
-            if c not in kit["colors"]:
-                _set(s, {**kit, "colors": [*kit["colors"], c]})
-                break
+    value = brand_kit.clean_color(picked_value(e))
+    if value and value not in kit["colors"] and len(kit["colors"]) < brand_kit.MAX_COLORS:
+        _set(s, {**kit, "colors": [*kit["colors"], value]})
     s.form_key += 1
 
 
@@ -227,27 +254,31 @@ def on_logo(e: me.UploadEvent):
     if len(data) > 5 * 1024 * 1024:
         s.error = "The logo is over 5 MB. Use a smaller file."
         return
-    ext = {"image/png": "png", "image/webp": "webp", "image/jpeg": "jpg"}[f.mime_type]
     try:
-        from services.story_service import get_backend, is_mock_mode
-
-        if is_mock_mode():
-            uri = get_backend().save_upload(data, f.mime_type)
-        else:
-            uri = store_to_gcs(
-                "brand_kits", f"logo_{uuid.uuid4().hex[:12]}.{ext}", f.mime_type, data
-            )
+        uri = _store_logo(data, f.mime_type)
     except Exception as exc:
         logger.exception("Brands: logo upload failed")
         s.error = f"Could not upload the logo: {str(exc)[:160]}"
         return
     s.error = ""
     _set(s, {**_kit(s), "logo_uri": uri})
+    s.logo_colors_json = _swatches(uri, data)
+
+
+def _store_logo(data: bytes, mime_type: str) -> str:
+    """Store a logo file: a local file in demo mode, else Cloud Storage."""
+    from services.story_service import get_backend, is_mock_mode
+
+    if is_mock_mode():
+        return get_backend().save_upload(data, mime_type)
+    ext = {"image/png": "png", "image/webp": "webp", "image/jpeg": "jpg"}[mime_type]
+    return store_to_gcs("brand_kits", f"logo_{uuid.uuid4().hex[:12]}.{ext}", mime_type, data)
 
 
 def on_remove_logo(e: me.ClickEvent):  # pylint: disable=unused-argument
     s = me.state(BrandState)
     _set(s, {**_kit(s), "logo_uri": ""})
+    s.logo_colors_json = "[]"
 
 
 def on_save(e: me.ClickEvent):  # pylint: disable=unused-argument
@@ -423,8 +454,10 @@ def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
                             key=f"brand-rm-{s.form_key}-{i}",
                         )
                 if len(kit["colors"]) < brand_kit.MAX_COLORS:
-                    me.button(
-                        "Add colour", on_click=on_add_color, key="brand-add-color"
+                    color_picker(
+                        on_pick=on_pick_color,
+                        swatches=json.loads(s.logo_colors_json or "[]"),
+                        key=f"brand-add-color-{s.form_key}",
                     )
         with me.box(classes="gm-usage-card"):
             _label("Logo", "gm-usage-title")
