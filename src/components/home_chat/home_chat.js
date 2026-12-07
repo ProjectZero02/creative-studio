@@ -758,6 +758,25 @@ class GmHomeChat extends LitElement {
     return Object.values(this._jobs).filter((j) => j.status !== 'done' && j.status !== 'failed');
   }
 
+  /**
+   * "Notify me when done" for the jobs this page polls itself (images,
+   * videos, music, voice, film steps): a browser notice for each job that
+   * just finished or failed, when the tab is in the background
+   * (notify_util.js decides).
+   */
+  _noticeFinished(before, after) {
+    const S = this._s;
+    const over = (j) => j && (j.status === 'done' || j.status === 'failed');
+    Object.values(after).forEach((j) => {
+      if (!over(j) || over(before[j.id]) || !before[j.id]) return;
+      const name = (j.handle || this._kindLabel(j.kind) || '').replace(/^./, (c) => c.toUpperCase());
+      const body = j.status === 'done'
+        ? (S.notify_ready || '{name} is ready').replace('{name}', name)
+        : (S.notify_failed || '{name} could not be made').replace('{name}', name);
+      notifyDone('Creative Studio', body, `gm-job-${j.id}`);
+    });
+  }
+
   _poll() {
     clearTimeout(this._timer);
     this._timer = setTimeout(async () => {
@@ -774,6 +793,7 @@ class GmHomeChat extends LitElement {
               next[j.id] = { ...j, status: 'failed', error: this._s.lost || 'This job was lost. Please try again.' };
             }
           });
+          this._noticeFinished(this._jobs, next);
           this._jobs = next;
         }
       } catch (_) { /* try again next tick */ }
