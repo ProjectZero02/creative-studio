@@ -145,6 +145,12 @@ def apply(prompt: str, brand: dict | None) -> str:
     return f"{prompt.rstrip()}\n\n{line}" if prompt.strip() else line
 
 
+def _neutral_edge(r: int, g: int, b: int) -> bool:
+    """Near-white or near-black greys: usually background, not brand."""
+    lo, hi = min(r, g, b), max(r, g, b)
+    return hi - lo < 20 and (lo > 200 or hi < 40)
+
+
 def logo_colors(data: bytes, count: int = MAX_COLORS) -> list[str]:
     """The main colours of a logo image, most used first (swatches for the
     colour picker). Near-transparent, near-white and near-black pixels are
@@ -162,23 +168,23 @@ def logo_colors(data: bytes, count: int = MAX_COLORS) -> list[str]:
     pixels = [
         (r, g, b)
         for r, g, b, a in img.getdata()
-        if a > 128 and not (min(r, g, b) > 240 or max(r, g, b) < 16)
+        if a > 128 and not _neutral_edge(r, g, b)
     ]
     if not pixels:
         return []
     flat = Image.new("RGB", (len(pixels), 1))
     flat.putdata(pixels)
-    pal = flat.quantize(colors=8, method=Image.Quantize.MEDIANCUT)
+    pal = flat.quantize(colors=12, method=Image.Quantize.MEDIANCUT)
     palette = pal.getpalette() or []
-    out: list[str] = []
+    picked: list[tuple[int, int, int]] = []
     for _n, idx in sorted(pal.getcolors() or [], reverse=True):
-        r, g, b = palette[idx * 3 : idx * 3 + 3]
-        hexval = f"#{r:02x}{g:02x}{b:02x}"
-        if hexval not in out:
-            out.append(hexval)
-        if len(out) >= count:
+        rgb = tuple(palette[idx * 3 : idx * 3 + 3])
+        # Shades of one colour count once (anti-aliased edges, gradients).
+        if all(sum((a - b) ** 2 for a, b in zip(rgb, p)) > 48**2 for p in picked):
+            picked.append(rgb)
+        if len(picked) >= count:
             break
-    return out
+    return ["#{:02x}{:02x}{:02x}".format(*p) for p in picked]
 
 
 def from_json(text: str) -> dict:
