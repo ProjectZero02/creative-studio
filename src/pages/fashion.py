@@ -57,6 +57,7 @@ from components.generation_progress.generation_progress import (
     progress_start,
     progress_step,
 )
+from components import brand_picker
 from components.header import header
 from components.library.library_chooser_button import library_chooser_button
 from components.omni_button.omni_button import omni_button
@@ -68,6 +69,7 @@ from components.shop_the_look.results_display import results_display
 from components.snackbar import snackbar
 from components.veo_button.veo_button import veo_button
 from state.shop_the_look_state import PageState as LookState
+from state.state import AppState
 
 TAB_TRY_ON = "tryon"
 TAB_LOOK = "look"
@@ -304,6 +306,13 @@ def _try_on_flow():
                     on_selection_change=on_count_change,
                     appearance="outline",
                 )
+            with me.box(classes="gm-demo-select-sm gm-demo-select-brand"):
+                brand_picker.brand_select(
+                    owner=me.state(AppState).user_email,
+                    choice=vs.brand_id,
+                    on_change=on_brand_change,
+                    key="fashion_brand",
+                )
             me.button(
                 "Hide settings" if state.show_settings else "More settings",
                 on_click=on_toggle_settings,
@@ -407,6 +416,12 @@ def on_dismiss_alert(e: me.ClickEvent):  # pylint: disable=unused-argument
 def on_toggle_settings(e: me.ClickEvent):  # pylint: disable=unused-argument
     state = me.state(FashionState)
     state.show_settings = not state.show_settings
+    yield
+
+
+def on_brand_change(e: me.SelectSelectionChangeEvent):
+    """Brand for the virtual model (components/brand_picker.py)."""
+    me.state(vto.PageState).brand_id = brand_picker.picked_value(e)
     yield
 
 

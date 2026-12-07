@@ -202,6 +202,8 @@ html body .gm-demo-bar-settings { display: flex; align-items: center; gap: 8px; 
 html body .gm-demo-bar-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 html body .gm-demo-bar-actions button { height: var(--gm-control-h); padding: 0 20px; }
 html body .gm-demo-select-sm { width: 120px; }
+/* The brand picker holds names, not numbers (audit B5). */
+html body .gm-demo-select-sm.gm-demo-select-brand { width: 200px; }
 html body .gm-demo-select-sm .mat-mdc-form-field-subscript-wrapper,
 html body .gm-demo-settings .mat-mdc-form-field-subscript-wrapper { display: none; }
 html body .gm-demo-primary .mat-mdc-unelevated-button:not(:disabled) {
