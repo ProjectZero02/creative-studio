@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field
 
 from google.cloud import firestore
 
-from common import authz
+from common import authz, local_media
 from common.analytics import get_logger
 from config.default import Default
 from config.firebase_config import FirebaseClient
@@ -168,6 +168,13 @@ def add_media_item_to_firestore(item: MediaItem):
     If item.id is None, a new document is created with a Firestore-generated ID.
     If item.id is provided, the existing document with that ID is updated.
     """
+    if local_media.enabled():
+        # A local mock run has no Firestore: keep the item in a local file.
+        item.id = local_media.save(asdict(item), item.id)
+        from common.studio_history import invalidate_owner_history
+
+        invalidate_owner_history(item.user_email or "")
+        return
     if not db:
         logger.warning(
             "Firestore client (db) is not initialized. Cannot add media item.",
@@ -443,6 +450,14 @@ def get_media_item_by_id(
     try:
         logger.info(f"Trying to retrieve {item_id}")
         caller = authz.resolve_caller_email(caller_email)
+        if local_media.enabled():
+            data = local_media.get(item_id)
+            if data is None or not caller:
+                return None
+            owner = data.get("user_email")
+            if owner and owner != caller and not config.SHARED_LIBRARY:
+                return None
+            return _create_media_item_from_dict(item_id, data)
         doc_ref = db.collection(config.GENMEDIA_COLLECTION_NAME).document(item_id)
         data = authz.authorize_read(
             doc_ref,
@@ -478,6 +493,9 @@ def get_media_item_by_id_system(item_id: str) -> MediaItem | None:
     caller-facing read; doing so reintroduces the read-side IDOR that
     :func:`get_media_item_by_id` closes.
     """
+    if local_media.enabled():
+        data = local_media.get(item_id)
+        return _create_media_item_from_dict(item_id, data) if data else None
     try:
         doc_ref = db.collection(config.GENMEDIA_COLLECTION_NAME).document(item_id)
         doc = doc_ref.get()
@@ -571,11 +589,17 @@ def add_vto_metadata(
     logger.info(f"VTO data stored in Firestore with document ID: {doc_ref.id}")
 
 
-def _matches_type_filters(
-    mime_type: str, type_filters: list[str] | None
+FILM_MODE = "story_studio"
+
+
+def matches_type_filters(
+    mime_type: str, type_filters: list[str] | None, mode: str = ""
 ) -> bool:
-    """Return whether ``mime_type`` passes the Library's type filter list."""
+    """Return whether ``mime_type`` passes the Library's type filter list.
+    "films" matches Film Studio films (their ``mode``)."""
     if not type_filters or "all" in type_filters:
+        return True
+    if "films" in type_filters and mode == FILM_MODE:
         return True
     if "videos" in type_filters and mime_type.startswith("video/"):
         return True
@@ -618,22 +642,23 @@ def get_media_for_page(
     fetch_limit = 1000  # Max items to fetch for client-side filtering/pagination
 
     try:
-        query = db.collection(config.GENMEDIA_COLLECTION_NAME)
+        if local_media.enabled():
+            all_docs = local_media.rows()[:fetch_limit]
+        else:
+            query = db.collection(config.GENMEDIA_COLLECTION_NAME)
 
-        if sort_by_timestamp:
-            query = query.order_by("timestamp", direction=firestore.Query.DESCENDING)
+            if sort_by_timestamp:
+                query = query.order_by("timestamp", direction=firestore.Query.DESCENDING)
 
-        all_docs = list(query.limit(fetch_limit).stream())
+            all_docs = [(doc.id, doc.to_dict()) for doc in query.limit(fetch_limit).stream()]
         logger.info(
             f"[get_media_for_page] Fetched {len(all_docs)} total documents from Firestore before filtering.",
         )
 
         all_fetched_items: list[MediaItem] = []
-        for doc in all_docs:
-            raw_item_data = doc.to_dict()
-
+        for doc_id, raw_item_data in all_docs:
             if raw_item_data is None:
-                logger.warning(f"doc.to_dict() returned None for doc ID: {doc.id}")
+                logger.warning(f"doc.to_dict() returned None for doc ID: {doc_id}")
                 continue
 
             # Ensure mime_type is a string, even if it's null in Firestore
@@ -641,7 +666,9 @@ def get_media_for_page(
             error_message_present = bool(raw_item_data.get("error_message"))
 
             # Apply type filters
-            if not _matches_type_filters(mime_type, type_filters):
+            if not matches_type_filters(
+                mime_type, type_filters, raw_item_data.get("mode") or ""
+            ):
                 continue
 
             # Apply error filter
@@ -660,7 +687,7 @@ def get_media_for_page(
                 continue
 
             # If all filters pass, create the object using the helper
-            media_item = _create_media_item_from_dict(doc.id, raw_item_data)
+            media_item = _create_media_item_from_dict(doc_id, raw_item_data)
             if media_item:
                 all_fetched_items.append(media_item)
 
@@ -733,7 +760,7 @@ def _stream_media_for_page_optimized(
             continue
         if filter_by_user_email and raw.get("user_email") != filter_by_user_email:
             continue
-        if not _matches_type_filters(raw.get("mime_type") or "", type_filters):
+        if not matches_type_filters(raw.get("mime_type") or "", type_filters):
             continue
         matched.append(doc)
         if len(matched) >= page_size:
