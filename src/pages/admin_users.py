@@ -43,6 +43,7 @@ from common.user_store import (
     get_user_store,
     normalize_email,
     public_user,
+    super_admin_email,
 )
 from common.verified_identity import AUTH_MODE_SESSION, auth_mode
 from components.dialog import dialog, dialog_actions
@@ -50,6 +51,7 @@ from components.header import header
 from components.page_scaffold import page_frame, page_scaffold
 
 ADMIN_ONLY = "Only admins can manage users."
+OTHER_ADMIN = "Only the owner can change another admin."
 
 
 def current_admin_email(environ: dict | None = None) -> str | None:
@@ -101,6 +103,17 @@ def _guard(state: AdminUsersState) -> str | None:
         state.add_open = False
         state.reset_open = False
     return admin
+
+
+def _locked(target: str, admin: str, record: dict | None = None) -> bool:
+    """True when `admin` may not change `target`'s role, status or password:
+    the target is another admin and the caller is not the owner."""
+    target = normalize_email(target)
+    if not target or target == admin or admin == super_admin_email():
+        return False
+    if record is None:
+        record = get_user_store().get(target)
+    return bool(record) and record.get("role") == ROLE_ADMIN
 
 
 def _would_remove_last_admin(email: str, *, new_role=None, new_active=None) -> bool:
@@ -225,7 +238,9 @@ def on_role_change(e: me.SelectSelectionChangeEvent):
     if role is None:
         yield
         return
-    if email == admin and role != ROLE_ADMIN:
+    if _locked(email, admin):
+        state.error = OTHER_ADMIN
+    elif email == admin and role != ROLE_ADMIN:
         state.error = "You can't remove your own admin role."
     elif _would_remove_last_admin(email, new_role=role):
         state.error = "Keep at least one active admin."
@@ -256,7 +271,9 @@ def toggle_active(e: me.ClickEvent):
         yield
         return
     new_active = not record.get("active")
-    if email == admin and not new_active:
+    if _locked(email, admin, record):
+        state.error = OTHER_ADMIN
+    elif email == admin and not new_active:
         state.error = "You can't disable your own account."
     elif _would_remove_last_admin(email, new_active=new_active):
         state.error = "Keep at least one active admin."
@@ -271,7 +288,12 @@ def toggle_active(e: me.ClickEvent):
 
 def open_reset(e: me.ClickEvent):
     state = me.state(AdminUsersState)
-    if _guard(state) is None:
+    admin = _guard(state)
+    if admin is None:
+        yield
+        return
+    if _locked(e.key, admin):
+        state.error = OTHER_ADMIN
         yield
         return
     state.reset_email = normalize_email(e.key)
@@ -294,7 +316,13 @@ def on_reset_password(e: me.InputBlurEvent):
 
 def submit_reset(e: me.ClickEvent):  # pylint: disable=unused-argument
     state = me.state(AdminUsersState)
-    if _guard(state) is None:
+    admin = _guard(state)
+    if admin is None:
+        yield
+        return
+    if _locked(state.reset_email, admin):  # the state round-trips the browser
+        state.reset_open = False
+        state.error = OTHER_ADMIN
         yield
         return
     problem = password_problem(state.reset_password)
@@ -379,6 +407,7 @@ def _status_pill(active: bool):
 def _row(user: dict, me_email: str):
     email = user["email"]
     is_self = email == me_email
+    locked = _locked(email, me_email, user)
     with me.box(
         style=me.Style(
             display="grid",
@@ -404,7 +433,7 @@ def _row(user: dict, me_email: str):
                 me.SelectOption(label=t("admin.role_user"), value=ROLE_USER),
             ],
             value=user.get("role", ROLE_USER),
-            disabled=is_self,
+            disabled=is_self or locked,
             on_selection_change=on_role_change,
             style=me.Style(width=120, margin=me.Margin(top=4)),
         )
@@ -418,13 +447,14 @@ def _row(user: dict, me_email: str):
                 key=email,
                 on_click=open_reset,
                 type="stroked",
+                disabled=locked,
             )
             me.button(
                 t("admin.disable") if user.get("active") else t("admin.enable"),
                 key=email,
                 on_click=toggle_active,
                 type="flat" if not user.get("active") else "stroked",
-                disabled=is_self,
+                disabled=is_self or locked,
             )
 
 

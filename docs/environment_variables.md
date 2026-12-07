@@ -35,6 +35,7 @@ Turns on the studio's own sign-in page (`/login`), with admin and user roles and
 | **`SESSION_TTL_HOURS`** | `12` | How long a sign-in lasts. |
 | **`BOOTSTRAP_ADMIN_EMAIL`** | *None* | Email of the first admin. Only used when there is no active admin yet. |
 | **`BOOTSTRAP_ADMIN_PASSWORD`** | *None* | That admin's first password (at least 10 characters). Keep it in Secret Manager and change it after the first sign-in. |
+| **`SUPER_ADMIN_EMAIL`** | *None* | The owner account. Admins can't change, disable or reset another admin; only this email can. |
 | **`USER_STORE`** | `file` in local envs, else `firestore` | Where users are kept: Firestore collection `studio_users` (in `GENMEDIA_FIREBASE_DB`), or a JSON file for local dev. |
 | **`USER_STORE_PATH`** | `.local/users.json` | The JSON file for `USER_STORE=file` (gitignored). |
 

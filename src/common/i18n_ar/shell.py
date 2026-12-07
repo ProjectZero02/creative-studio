@@ -127,6 +127,7 @@ AR_TEXT: dict[str, str] = {
     "Could not load users. Try again.": "تعذّر تحميل المستخدمين. حاول مجددًا.",
     "You can't remove your own admin role.": "لا يمكنك إزالة دور المشرف عن نفسك.",
     "Keep at least one active admin.": "أبقِ مشرفًا نشطًا واحدًا على الأقل.",
+    "Only the owner can change another admin.": "لا يمكن تغيير مشرف آخر إلا لمالك الحساب.",
     "No such user.": "المستخدم غير موجود.",
     "You can't disable your own account.": "لا يمكنك تعطيل حسابك.",
     "Use at most 256 characters.": "استخدم 256 حرفًا كحد أقصى.",

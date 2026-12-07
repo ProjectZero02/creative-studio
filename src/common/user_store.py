@@ -57,6 +57,12 @@ def normalize_email(email: str | None) -> str:
     return (email or "").strip().lower()
 
 
+def super_admin_email() -> str:
+    """The owner account (``SUPER_ADMIN_EMAIL``): the one admin who may change
+    other admins. Empty when unset."""
+    return normalize_email(os.environ.get("SUPER_ADMIN_EMAIL"))
+
+
 def _now() -> str:
     return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
 
