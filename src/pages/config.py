@@ -180,7 +180,8 @@ def page():
 
             tabs = [
                 Tab(key="details", label="Config Details", icon="list_alt"),
-                Tab(key="templates", label="Prompt Templates", icon="pattern"),
+                # Prompt Templates is hidden (audit A5): only the unlisted
+                # /banana-studio page used them. The data stays in Firestore.
             ]
             _tab_group(
                 tabs=tabs,
@@ -190,8 +191,6 @@ def page():
 
             if state.active_tab == "details":
                 _render_config_details_tab(app_state=app_state)
-            elif state.active_tab == "templates":
-                _render_prompt_templates_list(app_state=app_state)
 
             # Conditionally render the dialog, passing the derived template dict
             if state.show_template_dialog and selected_template:

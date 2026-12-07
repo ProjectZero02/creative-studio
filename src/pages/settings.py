@@ -233,7 +233,7 @@ def _admin() -> None:
             tr("settings.system", "System details"),
             tr(
                 "settings.system_desc",
-                "Project, storage, models and prompt templates for this deployment.",
+                "Project, storage and models for this deployment.",
             ),
         ),
     ]
