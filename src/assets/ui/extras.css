@@ -5,7 +5,13 @@
 
 /* Usage page (/usage). */
 .gm-usage { display: flex; flex-direction: column; gap: 16px; max-width: 1040px; }
-.gm-usage-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+/* Filters on top: the period, then (admins) whose usage. */
+.gm-usage-filters { display: flex; flex-direction: column; gap: 10px; }
+.gm-usage-filters .gm-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.gm-usage-filters .mat-mdc-form-field-subscript-wrapper { display: none; }
+/* Four totals side by side (two per row on phones). */
+.gm-usage-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.gm-usage-stat.is-warn .gm-usage-stat-value { color: var(--sys-error); }
 /* Same quiet glass card as Settings (.gm-set-card), not a bright outline. */
 .gm-usage-stat, .gm-usage-card {
   display: flex; flex-direction: column; gap: 6px; padding: 16px 20px;
@@ -24,15 +30,23 @@
 .gm-usage-bar { width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--sys-primary); }
 .gm-usage-bar.is-zero { background: var(--sys-outline-variant, rgba(127, 127, 127, 0.3)); }
 .gm-usage-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--sys-on-surface-variant); }
-.gm-usage-table { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 0.7fr 0.7fr 1fr; gap: 8px 16px; font-size: 14px;
-  font-variant-numeric: tabular-nums; }
-.gm-usage-table-3 { grid-template-columns: minmax(0, 2fr) 0.7fr 1fr; }
+/* Tables: a name column, then figures that line up on their right edge,
+   headers included. -5 is Model / Type / Calls / Failed / Est. cost; -4 is
+   Product or Person / Calls / Failed / Est. cost. */
+.gm-usage-table { display: grid; gap: 8px 16px; font-size: 14px; font-variant-numeric: tabular-nums; align-items: baseline; }
+.gm-usage-table-5 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 0.7fr 0.7fr 0.9fr; }
+.gm-usage-table-4 { grid-template-columns: minmax(0, 2.6fr) 0.7fr 0.7fr 0.9fr; }
 .gm-usage-th { font-size: 12px; font-weight: 600; color: var(--sys-on-surface-variant); }
+.gm-usage-table > .is-num { text-align: right; }
 .gm-usage-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {
-  .gm-usage-stats { grid-template-columns: 1fr; }
-  .gm-usage-table { grid-template-columns: minmax(0, 1.6fr) 0.8fr 0.6fr 0.9fr; }
-  .gm-usage-table > :nth-child(5n + 4) { display: none; }
+  .gm-usage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gm-usage-stat-value { font-size: 22px; }
+  .gm-usage-table { gap: 8px 10px; font-size: 13px; }
+  /* Phones drop the Type column of the per model table. */
+  .gm-usage-table-5 { grid-template-columns: minmax(0, 1.6fr) 0.6fr 0.6fr 0.9fr; }
+  .gm-usage-table-5 > :nth-child(5n + 2) { display: none; }
+  .gm-usage-table-4 { grid-template-columns: minmax(0, 1.8fr) 0.6fr 0.6fr 0.9fr; }
 }
 
 /* Library stars and collections. */

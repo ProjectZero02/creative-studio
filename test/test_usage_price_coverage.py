@@ -148,12 +148,13 @@ def test_usage_page_alerts_list_drift_and_unpriced_models(monkeypatch):
     )
     summary = {
         "models": [
-            {"model": "mystery-1", "unpriced": 2},
+            {"model": "mystery-1", "unpriced": 2, "features": ["home_chat"]},
             {"model": "lyria-002", "unpriced": 0},
         ]
     }
     assert usage_page._alerts(summary) == {
         "missing": ["A"],
         "changed": [{"sku": "B", "book": 1.0, "catalog": 1.2}],
-        "unpriced": ["mystery-1"],
+        # A real gap names the product it came from (audit U3).
+        "unpriced": [{"model": "mystery-1", "features": ["home_chat"]}],
     }
