@@ -48,6 +48,10 @@ class PageState:
     resolution: str = "720p"
     video_length: int = 8  # Default for 3.1-fast-preview
     generate_audio: bool = True
+    # Brand added to the prompt ("" default brand, "none" no brand) and
+    # whether its logo is drawn on the clip (components/brand_picker.py).
+    brand_id: str = ""
+    brand_logo: bool = False
 
     # I2V reference Image
     reference_image_file: me.UploadedFile = None
