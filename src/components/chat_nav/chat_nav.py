@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Python API for <gm-chat-nav>: New chat, Library, Projects and Recents."""
+"""Python API for <gm-chat-nav>: New chat, Library, Projects, Shared with me and Recents."""
 
 from __future__ import annotations
 
@@ -60,6 +60,24 @@ _STRINGS = {
     "delete": ("chatnav.delete", "Delete"),
     "confirm_delete": ("chatnav.confirm_delete", "Click again to delete"),
     "confirm_delete_project": ("chatnav.confirm_delete_project", "Delete? Chats stay"),
+    "shared": ("chatnav.shared", "Shared with me"),
+    "shared_by": ("chatnav.shared_by", "Shared by {name}"),
+    "share": ("chatnav.share", "Share"),
+    "share_title": ("chatnav.share_title", "Share “{name}”"),
+    "share_note": (
+        "chatnav.share_note",
+        "People you add can view it. Only you can change it.",
+    ),
+    "share_email": ("chatnav.share_email", "Add people by email"),
+    "share_add": ("chatnav.share_add", "Add"),
+    "share_people": ("chatnav.share_people", "People with access"),
+    "share_none": ("chatnav.share_none", "Not shared with anyone yet."),
+    "share_remove": ("chatnav.share_remove", "Remove"),
+    "share_done": ("chatnav.share_done", "Done"),
+    "share_unknown": ("chatnav.share_unknown", "No active user has that email."),
+    "share_self": ("chatnav.share_self", "That's your own email."),
+    "share_failed": ("chatnav.share_failed", "Couldn't save. Try again."),
+    "is_shared": ("chatnav.is_shared", "Shared"),
 }
 
 

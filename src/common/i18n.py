@@ -585,6 +585,21 @@ EN: dict[str, str] = {
     "chatnav.delete": "Delete",
     "chatnav.confirm_delete": "Click again to delete",
     "chatnav.confirm_delete_project": "Delete? Chats stay",
+    "chatnav.shared": "Shared with me",
+    "chatnav.shared_by": "Shared by {name}",
+    "chatnav.share": "Share",
+    "chatnav.share_title": "Share “{name}”",
+    "chatnav.share_note": "People you add can view it. Only you can change it.",
+    "chatnav.share_email": "Add people by email",
+    "chatnav.share_add": "Add",
+    "chatnav.share_people": "People with access",
+    "chatnav.share_none": "Not shared with anyone yet.",
+    "chatnav.share_remove": "Remove",
+    "chatnav.share_done": "Done",
+    "chatnav.share_unknown": "No active user has that email.",
+    "chatnav.share_self": "That's your own email.",
+    "chatnav.share_failed": "Couldn't save. Try again.",
+    "chatnav.is_shared": "Shared",
 }
 
 AR: dict[str, str] = {
@@ -1116,6 +1131,21 @@ AR: dict[str, str] = {
     "chatnav.delete": "حذف",
     "chatnav.confirm_delete": "انقر مرة أخرى للحذف",
     "chatnav.confirm_delete_project": "حذف؟ تبقى المحادثات",
+    "chatnav.shared": "تمت مشاركتها معي",
+    "chatnav.shared_by": "شاركها {name}",
+    "chatnav.share": "مشاركة",
+    "chatnav.share_title": "مشاركة «{name}»",
+    "chatnav.share_note": "يمكن لمن تضيفهم المشاهدة فقط. أنت وحدك تستطيع التغيير.",
+    "chatnav.share_email": "أضف أشخاصًا بالبريد الإلكتروني",
+    "chatnav.share_add": "إضافة",
+    "chatnav.share_people": "من يمكنهم المشاهدة",
+    "chatnav.share_none": "لم تتم مشاركتها مع أحد بعد.",
+    "chatnav.share_remove": "إزالة",
+    "chatnav.share_done": "تم",
+    "chatnav.share_unknown": "لا يوجد مستخدم نشط بهذا البريد.",
+    "chatnav.share_self": "هذا بريدك أنت.",
+    "chatnav.share_failed": "تعذّر الحفظ. حاول مرة أخرى.",
+    "chatnav.is_shared": "مُشاركة",
 }
 
 _DICTS: dict[str, dict[str, str]] = {"en": EN, "ar": AR}

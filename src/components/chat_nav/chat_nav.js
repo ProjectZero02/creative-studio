@@ -32,6 +32,11 @@
  * When Home is not on screen, it asks Mesop to open /home?chat=<id>
  * (or ?new=1&project=<id>) through navEvent. A project's name opens its page
  * (/project?id=<id>); the caret beside it shows or hides its chats.
+ *
+ * Sharing is view only: "Share" in a chat's or project's menu opens a dialog
+ * (an email field with suggestions from /api/people, the people who can
+ * view it, Remove). "Shared with me" lists what colleagues shared
+ * (/api/shared); those open read-only and have no menu.
  */
 import { LitElement, css, html, nothing, svg as svgPart } from '/ui/vendor/lit-3.2.1.js';
 
@@ -65,6 +70,8 @@ const ICON = {
   more: 'M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   caret: 'M10 6 8.6 7.4l4.6 4.6-4.6 4.6L10 18l6-6z',
   pin: 'M16 9V4h1V2H7v2h1v5l-2 2v2h5.2v7h1.6v-7H18v-2z',
+  people: ['M9 4.75a3.25 3.25 0 1 1 0 6.5 3.25 3.25 0 0 1 0-6.5z', 'M3.25 19.25c0-3 2.6-5.25 5.75-5.25s5.75 2.25 5.75 5.25',
+    'M15.5 5a3 3 0 0 1 0 6', 'M17.25 14.25c2.1.5 3.5 2.3 3.5 5'],
 };
 const svg = (d, size = 20) => (Array.isArray(d)
   ? html`<svg class="stroke" viewBox="0 0 24 24" width=${size} height=${size} aria-hidden="true">${d.map((p) => svgPart`<path d=${p}></path>`)}</svg>`
@@ -89,9 +96,16 @@ async function api(method, url, body) {
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!r.ok) throw new Error(String(r.status));
+  if (!r.ok) {
+    const err = new Error(String(r.status));
+    err.status = r.status;
+    try { err.detail = (await r.json()).detail || ''; } catch (_) { err.detail = ''; }
+    throw err;
+  }
   return r.status === 204 ? {} : r.json();
 }
+
+const fill = (text, name) => String(text || '').replace('{name}', name || '');
 
 class GmChatNav extends LitElement {
   static properties = {
@@ -109,6 +123,9 @@ class GmChatNav extends LitElement {
     _confirm: { state: true }, // id waiting for a second Delete click
     _active: { state: true },
     _activeProject: { state: true },
+    _shared: { state: true }, // {chats, projects} others shared with me
+    _sharing: { state: true }, // the Share dialog: {kind, id, name, people, error, busy}
+    _suggest: { state: true }, // email suggestions for the Share field
   };
 
   constructor() {
@@ -126,6 +143,9 @@ class GmChatNav extends LitElement {
     this._confirm = '';
     this._active = '';
     this._activeProject = '';
+    this._shared = { chats: [], projects: [] };
+    this._sharing = null;
+    this._suggest = [];
     this._onActiveProject = (e) => {
       this._activeProject = (e.detail && e.detail.id) || '';
       if (this._activeProject) this._active = ''; // the project page shows no chat
@@ -194,6 +214,10 @@ class GmChatNav extends LitElement {
       this._chats = c.chats || [];
       this._projects = p.projects || [];
     } catch (_) { /* signed out or offline: keep what we have */ }
+    try {
+      const s = await api('GET', '/api/shared');
+      this._shared = { chats: s.chats || [], projects: s.projects || [] };
+    } catch (_) { /* keep what we have */ }
   }
 
   _changed() {
@@ -296,6 +320,102 @@ class GmChatNav extends LitElement {
     } catch (_) { this._load(); }
   }
 
+  // ------------------------------------------------------------- sharing
+
+  _shareUrl(s) { return `/api/${s.kind === 'chat' ? 'chats' : 'projects'}/${s.id}/share`; }
+
+  async _share(kind, id, name) {
+    this._menu = null;
+    this._suggest = [];
+    this._sharing = { kind, id, name, people: null, error: '', busy: false };
+    await this.updateComplete;
+    const dialog = this.renderRoot.querySelector('dialog.share');
+    if (dialog && !dialog.open) dialog.showModal();
+    dialog?.querySelector('input')?.focus();
+    try {
+      const body = await api('GET', this._shareUrl(this._sharing));
+      if (this._sharing && this._sharing.id === id) this._sharing = { ...this._sharing, people: body.people || [] };
+    } catch (_) {
+      if (this._sharing && this._sharing.id === id) this._sharing = { ...this._sharing, people: [], error: this._s.share_failed || "Couldn't save. Try again." };
+    }
+  }
+
+  _shareError(err) {
+    const S = this._s;
+    if (err && err.status === 400) return /you\./i.test(err.detail || '') ? (S.share_self || "That's your own email.") : (S.share_unknown || 'No active user has that email.');
+    return S.share_failed || "Couldn't save. Try again.";
+  }
+
+  async _changeShare(method, email) {
+    const s = this._sharing;
+    const value = (email || '').trim();
+    if (!s || !value || s.busy) return;
+    this._sharing = { ...s, busy: true, error: '' };
+    try {
+      const body = await api(method, this._shareUrl(s), { email: value });
+      if (!this._sharing || this._sharing.id !== s.id) return;
+      this._sharing = { ...this._sharing, people: body.people || [], busy: false };
+      if (method === 'POST') {
+        const input = this.renderRoot.querySelector('dialog.share input');
+        if (input) input.value = '';
+        this._suggest = [];
+      }
+      this._changed();
+    } catch (err) {
+      if (this._sharing && this._sharing.id === s.id) this._sharing = { ...this._sharing, busy: false, error: this._shareError(err) };
+    }
+  }
+
+  _onShareInput(e) {
+    const q = e.target.value.trim();
+    if (this._sharing && this._sharing.error) this._sharing = { ...this._sharing, error: '' };
+    clearTimeout(this._suggestTimer);
+    if (q.length < 2) { this._suggest = []; return; }
+    this._suggestTimer = setTimeout(async () => {
+      try { this._suggest = (await api('GET', `/api/people?q=${encodeURIComponent(q)}`)).people || []; } catch (_) { this._suggest = []; }
+    }, 180);
+  }
+
+  _closeShare() {
+    const dialog = this.renderRoot.querySelector('dialog.share');
+    if (dialog && dialog.open) dialog.close(); // its close event clears _sharing
+    else this._sharing = null;
+  }
+
+  _shareView() {
+    const s = this._sharing;
+    if (!s) return nothing;
+    const S = this._s;
+    const add = () => this._changeShare('POST', this.renderRoot.querySelector('dialog.share input')?.value);
+    const people = s.people || [];
+    return html`<dialog class="share" aria-labelledby="share-title" @close=${() => { this._sharing = null; this._suggest = []; }}
+        @click=${(e) => { if (e.target === e.currentTarget) this._closeShare(); }}>
+      <div class="share-body">
+        <h2 id="share-title">${fill(S.share_title || 'Share \u201c{name}\u201d', s.name)}</h2>
+        <p class="share-note">${S.share_note || 'People you add can view it. Only you can change it.'}</p>
+        <form class="share-add" @submit=${(e) => { e.preventDefault(); add(); }}>
+          <input type="email" list="gm-share-people" autocomplete="off" maxlength="320" dir="ltr"
+            placeholder=${S.share_email || 'Add people by email'} aria-label=${S.share_email || 'Add people by email'}
+            aria-invalid=${s.error ? 'true' : 'false'} aria-describedby="share-error" @input=${(e) => this._onShareInput(e)}>
+          <datalist id="gm-share-people">${this._suggest.map((p) => html`<option value=${p.email}>${p.name || p.email}</option>`)}</datalist>
+          <button type="submit" class="btn primary" ?disabled=${s.busy}>${S.share_add || 'Add'}</button>
+        </form>
+        <p id="share-error" class="share-error" role="alert">${s.error || ''}</p>
+        <div class="share-label">${S.share_people || 'People with access'}</div>
+        <ul class="share-people">
+          ${s.people === null ? html`<li class="muted">\u2026</li>` : nothing}
+          ${s.people !== null && !people.length ? html`<li class="muted">${S.share_none || 'Not shared with anyone yet.'}</li>` : nothing}
+          ${people.map((p) => html`<li>
+            <span class="who">${p.name ? html`<span class="nm">${p.name}</span>` : nothing}<span class="em" dir="ltr">${p.email}</span></span>
+            <button type="button" class="btn quiet small" ?disabled=${s.busy} @click=${() => this._changeShare('DELETE', p.email)}
+              aria-label=${(S.share_remove || 'Remove') + ': ' + p.email}>${S.share_remove || 'Remove'}</button>
+          </li>`)}
+        </ul>
+        <div class="share-foot"><button type="button" class="btn quiet" @click=${() => this._closeShare()}>${S.share_done || 'Done'}</button></div>
+      </div>
+    </dialog>`;
+  }
+
   _toggleProject(id, force) {
     const next = new Set(this._openProjects);
     const on = force ?? !next.has(id);
@@ -343,7 +463,8 @@ class GmChatNav extends LitElement {
     return html`<div class="chat ${indent ? 'in' : ''} ${c.id === this._active ? 'active' : ''} ${this._menu && this._menu.id === c.id ? 'menuing' : ''}"
         draggable="true" @dragstart=${(e) => { e.dataTransfer.setData('text/gm-chat', c.id); e.dataTransfer.effectAllowed = 'move'; }}>
       <button type="button" class="chat-open" @click=${() => this._openChat(c.id)} title=${title}>
-        ${c.pinned ? html`<span class="pin">${svg(ICON.pin, 14)}</span>` : nothing}<span class="t">${title}</span></button>
+        ${c.pinned ? html`<span class="pin">${svg(ICON.pin, 14)}</span>` : nothing}<span class="t">${title}</span>
+        ${(c.shared_with || []).length ? html`<span class="shared-mark" title=${S.is_shared || 'Shared'}>${svg(ICON.people, 15)}</span>` : nothing}</button>
       <button type="button" class="more" @click=${(e) => this._openMenu(e, 'chat', c.id)} aria-label=${(S.options || 'Options') + ': ' + title}>${svg(ICON.more, 18)}</button>
     </div>`;
   }
@@ -359,6 +480,7 @@ class GmChatNav extends LitElement {
       return html`<div class="menu" style=${style} role="menu">
         <button role="menuitem" @click=${() => this._newChat(p.id)}>${S.new_in_project || 'New chat here'}</button>
         <button role="menuitem" @click=${() => { this._menu = null; this._renaming = { kind: 'project', id: p.id }; }}>${S.rename || 'Rename'}</button>
+        <button role="menuitem" @click=${() => this._share('project', p.id, p.name)}>${S.share || 'Share'}</button>
         <button role="menuitem" class="danger" @click=${() => this._delete('project', p.id)}>${this._confirm === p.id ? (S.confirm_delete_project || 'Delete? Chats stay') : (S.delete || 'Delete')}</button>
       </div>`;
     }
@@ -367,6 +489,7 @@ class GmChatNav extends LitElement {
     return html`<div class="menu" style=${style} role="menu">
       <button role="menuitem" @click=${() => { this._menu = null; this._renaming = { kind: 'chat', id: c.id }; }}>${S.rename || 'Rename'}</button>
       <button role="menuitem" @click=${() => this._patchChat(c.id, { pinned: !c.pinned })}>${c.pinned ? (S.unpin || 'Unpin') : (S.pin || 'Pin')}</button>
+      <button role="menuitem" @click=${() => this._share('chat', c.id, c.title || S.untitled || 'New chat')}>${S.share || 'Share'}</button>
       ${this._projects.length || c.project_id ? html`<div class="menu-label">${S.move || 'Move to project'}</div>
         ${this._projects.filter((p) => p.id !== c.project_id).map((p) => html`<button role="menuitem" class="sub" @click=${() => this._patchChat(c.id, { project_id: p.id })}>${svg(ICON.folder, 16)}${p.name}</button>`)}
         ${c.project_id ? html`<button role="menuitem" class="sub" @click=${() => this._patchChat(c.id, { project_id: '' })}>${S.no_project || 'Remove from project'}</button>` : nothing}` : nothing}
@@ -415,10 +538,30 @@ class GmChatNav extends LitElement {
           </div>`;
         })}`}
 
+      ${this._sharedList(match)}
+
       <div class="head"><span>${S.recents || 'Recents'}</span></div>
       ${!loose.length ? html`<p class="empty">${q ? (S.no_match || 'No chats match.') : (S.recents_empty || 'Your chats show up here.')}</p>` : nothing}
       ${groups.filter(([g]) => byGroup[g]).map(([g, label]) => html`<div class="group">${label}</div>${byGroup[g].map((c) => this._chatRow(c))}`)}
     `;
+  }
+
+  _sharedList(match) {
+    const S = this._s;
+    const chats = this._shared.chats.filter(match);
+    const projects = this._shared.projects.filter((p) => match({ title: p.name }));
+    if (!chats.length && !projects.length) return nothing;
+    const by = (row) => fill(S.shared_by || 'Shared by {name}', row.owner);
+    return html`<div class="head"><span>${S.shared || 'Shared with me'}</span></div>
+      ${projects.map((p) => html`<div class="chat shared ${p.id === this._activeProject ? 'active' : ''}">
+        <button type="button" class="chat-open" @click=${() => this._openProject(p.id)} title=${`${p.name}\n${by(p)}`}
+          aria-current=${p.id === this._activeProject ? 'page' : 'false'}>${svg(ICON.folder, 18)}<span class="t">${p.name}</span></button></div>`)}
+      ${chats.map((c) => {
+        const title = c.title || S.untitled || 'New chat';
+        return html`<div class="chat shared ${c.id === this._active ? 'active' : ''}">
+          <button type="button" class="chat-open" @click=${() => this._openChat(c.id)} title=${`${title}\n${by(c)}`}>
+            ${svg(ICON.people, 16)}<span class="t">${title}</span></button></div>`;
+      })}`;
   }
 
   render() {
@@ -435,6 +578,7 @@ class GmChatNav extends LitElement {
         </div>
         ${this.open ? html`<div class="lists">${this._lists()}</div>` : nothing}
         ${this._menuView()}
+        ${this._shareView()}
       </nav>`;
   }
 
@@ -520,8 +664,43 @@ class GmChatNav extends LitElement {
     .menu .sub svg { color: var(--sys-on-surface-variant, #9aa0a6); }
     .menu-label { padding: 8px 10px 2px; font-size: 11px; color: var(--sys-on-surface-variant, #9aa0a6); }
     .menu .danger { color: #f28b82; }
+    .shared-mark { display: inline-flex; margin-inline-start: auto; color: var(--sys-on-surface-variant, #9aa0a6); }
+    .chat.shared .chat-open { gap: 8px; }
+    .chat.shared .chat-open svg { color: var(--sys-on-surface-variant, #9aa0a6); }
+
+    /* The Share dialog: a native modal, so it sits above the side menu and
+       the page in the top layer. */
+    dialog.share { width: min(440px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 48px)); padding: 0; border: 0; border-radius: 20px;
+      background: var(--gm-menu-bg, var(--sys-surface-container-high, #2b2f36)); color: var(--sys-on-surface, #e8eaed);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4); font-family: inherit; }
+    dialog.share::backdrop { background: rgba(0, 0, 0, 0.45); }
+    dialog.share[open] { animation: fade 160ms ease both; }
+    .share-body { display: flex; flex-direction: column; padding: 22px 22px 16px; }
+    .share-body h2 { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+    .share-note { margin: 6px 0 16px; font-size: 13px; line-height: 1.45; color: var(--sys-on-surface-variant, #9aa0a6); }
+    .share-add { display: flex; gap: 8px; }
+    .share-add input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 1px solid var(--sys-outline-variant, rgba(127, 127, 127, 0.35)); border-radius: 12px;
+      background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: start; }
+    :host(:dir(rtl)) .share-add input:placeholder-shown { direction: rtl; }
+    .share-add input:focus { outline: 2px solid var(--sys-primary, #8ab4f8); outline-offset: -1px; border-color: transparent; }
+    .share-add input[aria-invalid="true"] { border-color: #f28b82; }
+    .btn { height: 40px; padding: 0 18px; border: 0; border-radius: 20px; cursor: pointer; font-size: 14px; font-weight: 500; white-space: nowrap; }
+    .btn.primary { background: var(--sys-primary, #8ab4f8); color: var(--sys-on-primary, #062e6f); }
+    .btn.quiet { background: var(--gm-tonal, rgba(127, 127, 127, 0.12)); color: var(--sys-on-surface, #e8eaed); }
+    .btn.quiet:hover { background: var(--gm-tonal-hover, rgba(127, 127, 127, 0.2)); }
+    .btn.small { height: 30px; padding: 0 12px; font-size: 13px; }
+    .btn:disabled { opacity: 0.55; cursor: default; }
+    .share-error { min-height: 18px; margin: 6px 2px 4px; font-size: 12.5px; color: #f28b82; }
+    .share-label { padding: 4px 2px 6px; font-size: 12px; font-weight: 600; color: var(--sys-on-surface-variant, #9aa0a6); }
+    .share-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow: auto; }
+    .share-people li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px 2px; }
+    .share-people li.muted { font-size: 13px; color: var(--sys-on-surface-variant, #9aa0a6); }
+    .who { display: flex; flex-direction: column; min-width: 0; }
+    .who .nm { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .who .em { font-size: 12.5px; color: var(--sys-on-surface-variant, #9aa0a6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; unicode-bidi: plaintext; }
+    .share-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
     button:focus-visible, input:focus-visible { outline: 2px solid var(--sys-primary, #8ab4f8); outline-offset: 1px; }
-    @media (prefers-reduced-motion: reduce) { .lists, .menu { animation: none; } .lbl, .caret { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .lists, .menu, dialog.share[open] { animation: none; } .lbl, .caret { transition: none; } }
   `;
 }
 
