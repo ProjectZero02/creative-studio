@@ -47,6 +47,7 @@ from components.page_scaffold import (
     page_scaffold,
 )
 from components.selfie_camera.selfie_camera import selfie_camera
+from components.demo_gate import refused as demo_refused
 from config.default import ABOUT_PAGE_CONTENT, Default
 from config.veo_models import get_veo_model_config
 from config.video_studio_models import (
@@ -122,6 +123,8 @@ from config.portrait_styles import PORTRAIT_STYLES
 @me.page(path="/motion_portraits", title="Motion Portraits - Creative Studio")
 def motion_portraits_page():
     """Implement the Motion Portraits page."""
+    if demo_refused("motion_portraits"):
+        return
     state = me.state(AppState)
     with page_scaffold(page_name="motion_portraits"):  # pylint: disable=not-context-manager
         motion_portraits_content(state)

@@ -136,6 +136,7 @@ from components.demo_flow.demo_flow import (
     tx_ctx,
 )
 from components.generation_progress.generation_progress import friendly_error
+from components.demo_gate import refused as demo_refused
 from models.object_rotation import generate_product_views, save_object_rotation_project
 from state.state import AppState
 from config.default import Default as cfg
@@ -217,6 +218,8 @@ STEPS = ["Upload product photo", "Get four views", "Make the 360 video"]
     stylesheets=DEMO_STYLESHEETS,
 )
 def object_rotation_page():
+    if demo_refused("object_rotation"):
+        return
     state = me.state(PageState)
     with page_scaffold(page_name="object_rotation"):  # pylint: disable=E1129:not-context-manager
         with page_frame():  # pylint: disable=E1129:not-context-manager

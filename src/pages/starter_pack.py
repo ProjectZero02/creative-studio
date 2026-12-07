@@ -66,6 +66,7 @@ from components.generation_progress.generation_progress import (  # noqa: E402
     progress_step,
 )
 from components.veo_button.veo_button import veo_button  # noqa: E402
+from components.demo_gate import refused as demo_refused
 
 KIT_STEPS = ["Add a look photo", "Create the kit", "See the result"]
 LOOK_STEPS = ["Add a brand kit", "Choose a model", "See the result"]
@@ -89,6 +90,8 @@ class BrandKitState:
     stylesheets=DEMO_STYLESHEETS,
 )
 def page():
+    if demo_refused("starter-pack"):
+        return
     state = me.state(StarterPackState)
     with page_scaffold(page_name="starter-pack"):  # pylint: disable=E1129
         with page_frame():  # pylint: disable=E1129

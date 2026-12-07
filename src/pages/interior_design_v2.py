@@ -48,6 +48,7 @@ from components.interior_design.storyboard_video_tile import storyboard_video_ti
 from components.library.events import LibrarySelectionChangeEvent
 from components.page_scaffold import page_frame, page_scaffold
 from components.snackbar import snackbar
+from components.demo_gate import refused as demo_refused
 from config.default import Default as cfg
 from config.video_studio_models import engine_name
 from models.gemini import (
@@ -144,6 +145,8 @@ STEPS = ["Upload floor plan", "3D view and rooms", "Style the rooms", "Video tou
     stylesheets=DEMO_STYLESHEETS,
 )
 def interior_design_page():
+    if demo_refused("interior_design_v2"):
+        return
     with page_scaffold(page_name="interior_design_v2"):  # pylint: disable=E1129:not-context-manager
         with page_frame():  # pylint: disable=E1129:not-context-manager
             header(

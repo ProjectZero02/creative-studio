@@ -30,6 +30,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from common import demos
 from common import session_auth as sa
 from common import verify_link
 from common.i18n import (
@@ -513,6 +514,7 @@ def session_gate(identity, method: str, path: str, query: str, accept: str | Non
     * No valid session: page loads get a 302 to /login?next=..., everything
       else (Mesop /__ui__, /api, /media, assets) gets a 401.
     * /admin/* needs the admin role (the page re-checks in every handler too).
+    * The industry demo pages need the admin role too (a page load goes home).
     """
     if sa.is_public_path(path):
         return None
@@ -521,5 +523,10 @@ def session_gate(identity, method: str, path: str, query: str, accept: str | Non
             return RedirectResponse(login_redirect_url(path, query), status_code=302)
         return JSONResponse({"detail": "Not signed in"}, status_code=401)
     if is_admin_path(path) and identity.role != ROLE_ADMIN:
+        return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    if demos.is_demo_path(path) and identity.role != ROLE_ADMIN:
+        # The industry demos are for admins only (audit A3).
+        if sa.wants_html(method, path, accept):
+            return RedirectResponse("/home", status_code=302)
         return JSONResponse({"detail": "Forbidden"}, status_code=403)
     return None

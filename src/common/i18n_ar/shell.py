@@ -46,6 +46,8 @@ AR_TEXT: dict[str, str] = {
     "Page not found": "الصفحة غير موجودة",
     "This link doesn't lead to a page.": "هذا الرابط لا يؤدي إلى صفحة.",
     "Go home": "الذهاب إلى الرئيسية",
+    "Demos": "العروض التجريبية",
+    "Only admins can open the industry demos.": "العروض التجريبية للمشرفين فقط.",
     # Brands (pages/brand.py)
     "Brands": "العلامات التجارية",
     "Logos, colours and tone, applied to films and images.": "الشعارات والألوان والنبرة، تُطبَّق على الأفلام والصور.",

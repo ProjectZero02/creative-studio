@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 import mesop as me
 
-from common import app_settings
+from common import demos
 from common.i18n import apply_lang, tr
 from common.identity import ANONYMOUS_USER_EMAIL
 from common.verified_identity import AUTH_MODE_SESSION, auth_mode
@@ -265,13 +265,13 @@ def _admin() -> None:
                 _text(
                     tr(
                         "settings.demos_desc",
-                        "Adds Fashion, Interiors, Product 360 and Brand kit to the "
-                        "side menu for everyone.",
+                        "Show Fashion, Product 360, Interiors and Brand kit in "
+                        "your side menu.",
                     ),
                     "gm-set-row-desc",
                 )
             me.slide_toggle(
-                checked=bool(app_settings.get("show_demos")),
+                checked=demos.is_on_for(me.state(AppState).user_email),
                 on_change=on_show_demos,
                 key="settings-demos",
             )
@@ -291,11 +291,12 @@ def _admin() -> None:
 
 
 def on_show_demos(e: me.SlideToggleChangeEvent):  # pylint: disable=unused-argument
-    """Admins only: show or hide the industry demos in everyone's side menu."""
-    if not _is_admin():
+    """Admins only: show or hide the industry demos in their own side menu."""
+    if not demos.viewer_is_admin():  # the request's role, not Mesop state
         yield
         return
-    app_settings.set_value("show_demos", not bool(app_settings.get("show_demos")))
+    email = me.state(AppState).user_email
+    demos.set_for(email, not demos.is_on_for(email))
     yield
 
 
