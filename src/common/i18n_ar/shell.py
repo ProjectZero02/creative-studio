@@ -128,6 +128,7 @@ AR_TEXT: dict[str, str] = {
     "You can't remove your own admin role.": "لا يمكنك إزالة دور المشرف عن نفسك.",
     "Keep at least one active admin.": "أبقِ مشرفًا نشطًا واحدًا على الأقل.",
     "Only the owner can change another admin.": "لا يمكن تغيير مشرف آخر إلا لمالك الحساب.",
+    "This account is already confirmed.": "هذا الحساب مؤكَّد بالفعل.",
     "No such user.": "المستخدم غير موجود.",
     "You can't disable your own account.": "لا يمكنك تعطيل حسابك.",
     "Use at most 256 characters.": "استخدم 256 حرفًا كحد أقصى.",
@@ -258,6 +259,10 @@ PATTERNS: list[tuple[str, str]] = [
         "تمت إضافة {0}. كلمة المرور المؤقتة: {1} (تظهر مرة واحدة، شاركها بشكل خاص).",
     ),
     (r"^(\S+) is now an admin\.$", "أصبح {0} مشرفًا."),
+    (
+        r"^Send this link to (\S+)\. It confirms their email and works for 24 hours\.$",
+        "أرسل هذا الرابط إلى {0}. يؤكّد بريده الإلكتروني ويعمل لمدة 24 ساعة.",
+    ),
     (r"^(\S+) is now a user\.$", "أصبح {0} مستخدمًا."),
     (r"^(\S+) is enabled\.$", "تم تفعيل {0}."),
     (r"^(\S+) is disabled\.$", "تم تعطيل {0}."),
