@@ -363,6 +363,18 @@ a:focus-visible {
 
 .error[hidden] { display: none; }
 
+.notice {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 10px;
+}
+
+.notice[hidden] { display: none; }
+
 .help {
   margin: 28px 0 0;
   font-size: 14px;
