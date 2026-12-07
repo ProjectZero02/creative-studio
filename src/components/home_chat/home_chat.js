@@ -60,7 +60,6 @@ const ICON = {
   undo: 'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z',
   plus: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z',
   close: 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z',
-  newchat: 'M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z',
   spark: 'M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z',
   download: 'M5 20h14v-2H5zM12 16l5-5-1.4-1.4-2.6 2.6V4h-2v8.2L8.4 9.6 7 11z',
   open: 'M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3zM19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2z',
@@ -1653,7 +1652,7 @@ class GmHomeChat extends LitElement {
     const secs = live ? Math.max(1, Math.round((Date.now() - live) / 1000)) : took;
     const head = live ? (S.thinking || 'Thinking') : (S.thought || 'Thought for {n} s').replace('{n}', String(secs || 1));
     return html`<details class="think ${live ? 'live' : ''}" ?open=${!!live}>
-      <summary>${svg(ICON.spark, 16)}<span>${head}</span>${live ? html`<span class="think-dots"><i></i><i></i><i></i></span>` : html`<span class="think-n">${steps.length}</span>`}${svg(ICON.caret, 16)}</summary>
+      <summary><span>${head}</span>${live ? html`<span class="think-dots"><i></i><i></i><i></i></span>` : html`<span class="think-n">${steps.length}</span>`}${svg(ICON.caret, 16)}</summary>
       <ol class="think-list">
         ${steps.map((s, i) => html`<li class=${live && i === steps.length - 1 ? 'now' : 'done'}>
           ${live && i === steps.length - 1 ? html`<i aria-hidden="true"></i>` : svg(ICON.check, 14)}
@@ -1751,9 +1750,9 @@ class GmHomeChat extends LitElement {
         ? html`<div class="msg user"><div class="user-col">
             ${(m.images || []).length ? html`<div class="sent">${m.images.map((u) => html`<img src=${u} alt="">`)}</div>` : nothing}
             ${m.text ? html`<div class="bubble">${m.text}</div>` : nothing}</div></div>`
-        : html`<div class="msg bot"><span class="avatar" aria-hidden="true">${svg(ICON.spark, 18)}</span>
+        : html`<div class="msg bot">
             <div class="bot-body">${this._think(m.trace, 0, m.took)}${m.text ? html`<div class="text">${m.text}</div>` : nothing}${m.meta ? html`<div class="meta">${m.meta}</div>` : nothing}${(m.jobs || []).map((id) => this._job(id))}</div></div>`)}
-      ${this._busy ? html`<div class="msg bot"><span class="avatar busy" aria-hidden="true">${svg(ICON.spark, 18)}</span>
+      ${this._busy ? html`<div class="msg bot">
           <div class="bot-body">${this._think(live ? live.steps : [], live ? live.start : Date.now(), 0)}</div></div>` : nothing}
       <div class="end"></div>
     </div>`;
@@ -1831,8 +1830,7 @@ class GmHomeChat extends LitElement {
             <h1 class="title ${mode ? 'moded' : ''}">${title}</h1>
           </section>`}
         <div class="dock">
-          ${chatting ? html`<div class="dock-top">${this._jobsPill('inline')}<button class="ghost newchat" type="button" @click=${() => this._newChat(this._projectId)} title=${S.new_chat_tip || 'Start over with an empty chat'}>
-              ${svg(ICON.newchat, 18)}<span>${S.new_chat || 'New chat'}</span></button></div>` : nothing}
+          ${chatting ? this._jobsPill('inline') : nothing}
           ${chatting ? nothing : this._path()}
           ${this._advPanel()}
           ${this._box()}
@@ -1929,7 +1927,7 @@ class GmHomeChat extends LitElement {
       border: 0; border-radius: 50%; cursor: pointer; color: var(--sys-on-surface-variant, #4b515d); background: transparent;
       transition: background-color 140ms ease, color 140ms ease;
     }
-    .icon svg, .send svg, .act svg, .ghost svg { fill: currentColor; }
+    .icon svg, .send svg, .act svg { fill: currentColor; }
     .icon:hover:not(:disabled) { background: var(--gm-tonal-hover, rgba(127, 127, 127, 0.14)); color: var(--sys-on-surface, #15171c); }
     .icon.on { background: #d93025; color: #fff; }
     .icon.undo { color: var(--sys-primary, #1a73e8); }
@@ -1940,12 +1938,6 @@ class GmHomeChat extends LitElement {
     .send.off { background: var(--gm-tonal, rgba(127, 127, 127, 0.14)); color: var(--sys-on-surface-variant, #6b7280); box-shadow: none; }
     .icon.working svg { animation: pulse 900ms ease-in-out infinite alternate; }
     @keyframes pulse { from { opacity: 0.35; } to { opacity: 1; } }
-    .ghost {
-      display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: 999px;
-      background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); color: var(--sys-on-surface-variant, #4b515d); cursor: pointer; font-size: 14px; font-weight: 500;
-    }
-    .newchat { align-self: flex-end; }
-    .ghost:hover { background: var(--gm-tonal-hover, rgba(127, 127, 127, 0.16)); }
     .icon:disabled { opacity: 0.4; cursor: default; }
     /* Attached pictures: small previews above the text. */
     .files { display: flex; gap: 8px; padding: 4px 0 2px; }
@@ -1976,11 +1968,6 @@ class GmHomeChat extends LitElement {
       unicode-bidi: plaintext;
       background: var(--sys-secondary-container, #dfe6f7); color: var(--sys-on-secondary-container, #1b2433);
     }
-    .avatar {
-      flex: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      color: #fff; background: var(--gm-accent-gradient, linear-gradient(135deg, #1a73e8, #6a4cf0));
-    }
-    .avatar svg { fill: currentColor; }
     .bot-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 1 1 auto; padding-top: 4px; }
     .text { font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
     .typing { display: flex; gap: 5px; padding: 12px 4px; }
@@ -2283,7 +2270,6 @@ class GmHomeChat extends LitElement {
     .st.now i { background: var(--sys-primary, #1a73e8); animation: pulse 900ms ease-in-out infinite alternate; }
     .st.bad i { background: #d93025; }
     .st.more { opacity: 0.7; padding-inline-start: 20px; }
-    .avatar.busy { animation: pulse 900ms ease-in-out infinite alternate; }
 
     @media (max-width: 600px) {
       .under { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 0 2px; }
@@ -2291,9 +2277,6 @@ class GmHomeChat extends LitElement {
       .note { margin-inline-start: 8px; }
       .adv-row:not(.wide) .field { width: 96px; }
     }
-    /* The buttons above the box float over the thread: give them the box's fill. */
-    .dock-top .ghost, .dock-top .jobs-pill { background: var(--gm-panel, #1d1f25); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); }
-    .dock-top .ghost:hover, .dock-top .jobs-pill:hover { filter: brightness(1.06); }
     /* Film steps on a story job's card. */
     .steps { list-style: none; margin: 0; padding: 0 4px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--sys-on-surface-variant, #6b7280); }
     .step { display: inline-flex; align-items: center; gap: 6px; }
@@ -2357,8 +2340,8 @@ class GmHomeChat extends LitElement {
     .jobs-pill .n { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; font-size: 12.5px;
       background: var(--gm-tonal, rgba(127, 127, 127, 0.16)); }
     .jobs-pill:hover { filter: brightness(1.08); }
-    .jobs-pill.inline { display: none; position: static; box-shadow: none; background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); }
-    .dock-top { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; }
+    /* Phones: the closed panel's pill sits above the box, over the thread, in the box's fill. */
+    .jobs-pill.inline { display: none; position: static; align-self: flex-start; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); }
     @media (max-width: 760px) {
       .jobs { top: auto; bottom: 0; inset-inline: 0; width: auto; max-height: 72dvh; border-radius: 24px 24px 0 0; animation-name: sheet-in; }
       @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
