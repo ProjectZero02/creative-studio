@@ -322,16 +322,38 @@ def _plan_label(plan) -> str:
 
 def _save_film_item(backend, story: Story, film: str, owner: str, alt: bool = False) -> str:
     """Keep one library item per film: update the story's item when it has
-    one, else add it and remember its id."""
+    one, else add it and remember its id. A failed save is kept on the film
+    (library_error), so the film page can say so and offer a retry."""
     field_name = "library_alt_id" if alt else "library_id"
-    item_id = backend.save_to_library(
-        replace(story, library_id=getattr(story, field_name)), film, owner
-    )
-    if item_id and item_id != getattr(story, field_name):
-        mutate_story(
-            story.id, owner, lambda s: setattr(s, field_name, item_id)
+    try:
+        item_id = backend.save_to_library(
+            replace(story, library_id=getattr(story, field_name)), film, owner
         )
+    except Exception as exc:
+        message = friendly_error(exc)
+        mutate_story(story.id, owner, lambda s: setattr(s, "library_error", message))
+        raise
+
+    def keep(s: Story) -> None:
+        if item_id:
+            setattr(s, field_name, item_id)
+        s.library_error = ""
+
+    mutate_story(story.id, owner, keep)
     return ""
+
+
+def save_film_to_library(story_id: str, owner: str) -> None:
+    """The film page's "Save to Library" retry, after a failed save. Raises
+    with the reason when it fails again."""
+    story = get_store().get(story_id, owner)
+    if story is None or not story.final_uri:
+        raise GenerationError("There is no finished film to save.")
+    backend = get_backend()
+    with usage.acting_for(owner, page="story", feature="story"):
+        _save_film_item(backend, story, story.final_uri, owner)
+        if story.final_alt_uri:
+            _save_film_item(backend, alt_story(story), story.final_alt_uri, owner, alt=True)
 
 
 def _add_task(job: Job, label: str, kind: str, scene_index: int = -1) -> Task:

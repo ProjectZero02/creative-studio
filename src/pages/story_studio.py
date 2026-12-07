@@ -2800,6 +2800,19 @@ def on_render(e: me.ClickEvent):
     s.step = "video"
 
 
+def on_save_library(e: me.ClickEvent):
+    """Save the finished film to the Library again, after a failed save."""
+    s = me.state(StoryState)
+    s.error = ""
+    try:
+        story_jobs.save_film_to_library(s.story_id, _owner())
+    except Exception as exc:
+        s.error = story_jobs.friendly_error(exc)
+    else:
+        s.notice = "Saved to your Library."
+    _reload_story()
+
+
 def _alt_cost(story: Story) -> float:
     """What the second-language film adds (see setup_view.alt_cost)."""
     bp = story_director.setup_blueprint(
@@ -2914,6 +2927,7 @@ def _timeline_handlers() -> timeline_view.TimelineHandlers:
             scene_task=_scene_task,
             fmt_secs=_fmt_secs,
             on_render=on_render,
+            on_save_library=on_save_library,
         )
     return _TIMELINE_HANDLERS
 

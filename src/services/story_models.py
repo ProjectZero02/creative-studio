@@ -682,6 +682,9 @@ class Story:
     # The film's library item (one per film, updated on each render).
     library_id: str = ""
     library_alt_id: str = ""
+    # Why the last Library save failed ("" when it worked); the film page
+    # shows it with a "Save to Library" retry.
+    library_error: str = ""
     # The timeline was edited after final_uri was made: Download still gives
     # the old film until the edit is exported.
     film_edited: bool = False
