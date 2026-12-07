@@ -70,6 +70,8 @@ class GmColorPicker extends LitElement {
     disabled: { type: Boolean },
     pickEvent: { type: String },
     _open: { state: true },
+    _up: { state: true },
+    _end: { state: true },
     _h: { state: true },
     _s: { state: true },
     _v: { state: true },
@@ -95,6 +97,8 @@ class GmColorPicker extends LitElement {
       background: var(--sys-surface-container-high, #fff); color: var(--sys-on-surface, #111);
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
     }
+    .pop.up { top: auto; bottom: calc(100% + 8px); }
+    .pop.end { inset-inline-start: auto; inset-inline-end: 0; }
     .sv { position: relative; height: 150px; border-radius: 10px; cursor: crosshair; touch-action: none; }
     .sv::before, .sv::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
     .sv::before { background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0)); }
@@ -180,7 +184,22 @@ class GmColorPicker extends LitElement {
   _toggle() {
     if (this.disabled) return;
     this._open = !this._open;
-    if (this._open) this.updateComplete.then(() => this.renderRoot.querySelector('.sv')?.focus());
+    this._up = false;
+    this._end = false;
+    if (this._open) {
+      this.updateComplete.then(() => {
+        // Open upward when the popover would run past the bottom of the window.
+        const pop = this.renderRoot.querySelector('.pop');
+        const box = this.getBoundingClientRect();
+        const h = pop ? pop.offsetHeight : 0;
+        this._up = box.bottom + h + 8 > window.innerHeight && box.top > h + 8;
+        // Line it up with the far edge of the button when it would leave the window sideways.
+        const w = pop ? pop.offsetWidth : 0;
+        const rtl = getComputedStyle(this).direction === 'rtl';
+        this._end = rtl ? box.right - w < 8 : box.left + w > window.innerWidth - 8;
+        this.renderRoot.querySelector('.sv')?.focus();
+      });
+    }
   }
 
   _close() {
@@ -252,7 +271,7 @@ class GmColorPicker extends LitElement {
       <button class="trigger" type="button" ?disabled=${this.disabled} aria-haspopup="dialog"
         aria-expanded=${this._open ? 'true' : 'false'} @click=${this._toggle}>${plus}${this.label}</button>
       ${this._open ? html`
-        <div class="pop" role="dialog" aria-label=${this.label}>
+        <div class=${["pop", this._up ? "up" : "", this._end ? "end" : ""].join(" ").trim()} role="dialog" aria-label=${this.label}>
           <div class="sv" tabindex="0" role="slider" aria-label=${this.label}
             aria-valuetext=${this._hex} style="background:${hueColor}"
             @pointerdown=${this._svDown} @pointermove=${this._svMove} @keydown=${this._svKey}>
