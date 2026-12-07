@@ -21,9 +21,14 @@
 #                      and speech_config (Gemini 3.8 Flash TTS; its model card
 #                      lists only GenerateContent).
 # "multi_speaker" marks models that can voice a two-person dialogue.
+# "released", "tier" and "family" rank the models (services/studio_options.py
+# model_choices): the default is the newest "standard" model with a price.
 GEMINI_TTS_MODELS = {
     "gemini-3.8-flash-tts": {
         "id": "gemini-3.8-flash-tts",
+        "released": "2026-11-15",
+        "tier": "standard",
+        "family": "gemini-tts",
         "label": "Gemini 3.8 Flash TTS",
         "description": "Newest Gemini speech model: 30 voices, 132 languages, dialogue.",
         "tags": ["TTS", "Gemini 3.8 Flash", "GA"],
@@ -33,6 +38,9 @@ GEMINI_TTS_MODELS = {
     },
     "gemini-3.1-flash-tts-preview": {
         "id": "gemini-3.1-flash-tts-preview",
+        "released": "2026-04-15",
+        "tier": "standard",
+        "family": "gemini-tts",
         "label": "Gemini 3.1 Flash TTS Preview",
         "description": "New Gemini 3.1 Flash Text-to-Speech preview model (Global).",
         "tags": ["TTS", "Gemini 3.1 Flash"],
@@ -42,6 +50,9 @@ GEMINI_TTS_MODELS = {
     },
     "gemini-2.5-flash-tts": {
         "id": "gemini-2.5-flash-tts",
+        "released": "2025-10-03",
+        "tier": "standard",
+        "family": "gemini-tts",
         "label": "Gemini 2.5 Flash TTS",
         "description": "Fast, high-quality text-to-speech model.",
         "tags": ["TTS", "Gemini 2.5 Flash"],
@@ -51,6 +62,9 @@ GEMINI_TTS_MODELS = {
     },
     "gemini-2.5-pro-tts": {
         "id": "gemini-2.5-pro-tts",
+        "released": "2025-10-03",
+        "tier": "premium",
+        "family": "gemini-tts",
         "label": "Gemini 2.5 Pro TTS",
         "description": "Highest-quality text-to-speech model.",
         "tags": ["TTS", "Gemini 2.5 Pro"],
@@ -60,6 +74,9 @@ GEMINI_TTS_MODELS = {
     },
     "gemini-2.5-flash-lite-preview-tts": {
         "id": "gemini-2.5-flash-lite-preview-tts",
+        "released": "2025-12-13",
+        "tier": "budget",
+        "family": "gemini-tts",
         "label": "Gemini 2.5 Flash Lite TTS",
         "description": "Lightweight, low-latency text-to-speech model.",
         "tags": ["TTS", "Gemini 2.5 Flash Lite"],

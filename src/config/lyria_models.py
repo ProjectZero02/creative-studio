@@ -29,12 +29,21 @@ class LyriaModelConfig:
     supports_images: bool = False
     supports_c2pa: bool = False
     max_samples: int = 1
+    # Ranking (services/studio_options.model_choices): the default is the
+    # newest "standard" model with a known price. `released` is the date the
+    # model became available to this app (ISO date); `tier` is "budget",
+    # "standard" or "premium" within its `family`.
+    released: str = ""
+    tier: str = "standard"
+    family: str = "lyria"
 
 
 # Single source of truth
 LYRIA_MODELS: List[LyriaModelConfig] = [
     LyriaModelConfig(
         version_id="2",
+        released="2025-09-19",
+        tier="budget",
         model_name="lyria-002",
         display_name="Lyria 2",
         supports_lyrics=False,
@@ -44,6 +53,8 @@ LYRIA_MODELS: List[LyriaModelConfig] = [
     ),
     LyriaModelConfig(
         version_id="3-clip-preview",
+        released="2026-03-27",
+        tier="standard",
         model_name="lyria-3-clip-preview",
         display_name="Lyria 3 Clip",
         supports_lyrics=True,
@@ -52,6 +63,8 @@ LYRIA_MODELS: List[LyriaModelConfig] = [
     ),
     LyriaModelConfig(
         version_id="3-pro-preview",
+        released="2026-03-27",
+        tier="premium",
         model_name="lyria-3-pro-preview",
         display_name="Lyria 3 Pro",
         supports_lyrics=True,

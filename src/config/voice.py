@@ -29,6 +29,8 @@ from config.gemini_tts import (
 
 CHIRP_ENGINE = "chirp-3-hd"
 CHIRP_LABEL = "Chirp 3 HD"
+# Ranking facts for Chirp, like the Gemini TTS entries in config/gemini_tts.py.
+CHIRP_RANK = {"released": "2025-03-21", "tier": "standard", "family": "chirp"}
 DEFAULT_VOICE_ENGINE = DEFAULT_GEMINI_TTS_MODEL
 
 # Old routes -> engine to preselect on /voice.
