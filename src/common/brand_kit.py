@@ -133,6 +133,54 @@ def prompt_line(kit: dict | None) -> str:
     return " ".join(parts)
 
 
+def apply(prompt: str, brand: dict | None) -> str:
+    """The prompt with the brand's sentence added (unchanged for no brand).
+
+    Every generation path (images, video, film, fashion, Product 360, Home
+    chat) goes through this, so a brand reads the same everywhere."""
+    prompt = prompt or ""
+    line = prompt_line(brand)
+    if not line or line in prompt:
+        return prompt
+    return f"{prompt.rstrip()}\n\n{line}" if prompt.strip() else line
+
+
+def logo_colors(data: bytes, count: int = MAX_COLORS) -> list[str]:
+    """The main colours of a logo image, most used first (swatches for the
+    colour picker). Near-transparent, near-white and near-black pixels are
+    left out, so the background does not win."""
+    import io
+
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data)) as raw:
+            img = raw.convert("RGBA")
+    except Exception:
+        return []
+    img.thumbnail((96, 96))
+    pixels = [
+        (r, g, b)
+        for r, g, b, a in img.getdata()
+        if a > 128 and not (min(r, g, b) > 240 or max(r, g, b) < 16)
+    ]
+    if not pixels:
+        return []
+    flat = Image.new("RGB", (len(pixels), 1))
+    flat.putdata(pixels)
+    pal = flat.quantize(colors=8, method=Image.Quantize.MEDIANCUT)
+    palette = pal.getpalette() or []
+    out: list[str] = []
+    for _n, idx in sorted(pal.getcolors() or [], reverse=True):
+        r, g, b = palette[idx * 3 : idx * 3 + 3]
+        hexval = f"#{r:02x}{g:02x}{b:02x}"
+        if hexval not in out:
+            out.append(hexval)
+        if len(out) >= count:
+            break
+    return out
+
+
 def from_json(text: str) -> dict:
     try:
         return clean(json.loads(text)) if text else empty()
