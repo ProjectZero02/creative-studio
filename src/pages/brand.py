@@ -33,6 +33,7 @@ from common.i18n import tx
 from common.storage import store_to_gcs
 from common.utils import create_display_url
 from components.header import header
+from components.icon_action.icon_action import clicked_value, icon_action
 from components.page_scaffold import page_frame, page_scaffold
 from state.state import AppState
 
@@ -194,10 +195,13 @@ def on_add_color(e: me.ClickEvent):  # pylint: disable=unused-argument
     s.form_key += 1
 
 
-def on_remove_color(e: me.ClickEvent):
+def on_remove_color(e: me.WebEvent):
     s = me.state(BrandState)
     kit = _kit(s)
-    index = int(e.key.rsplit("-", 1)[-1])
+    try:
+        index = int(clicked_value(e))
+    except ValueError:
+        return
     colors = [c for i, c in enumerate(kit["colors"]) if i != index]
     _set(s, {**kit, "colors": colors})
     s.form_key += 1
@@ -412,8 +416,11 @@ def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
                                 key=f"brand-color-{s.form_key}-{i}",
                             )
                         _label(color, "gm-brand-hex")
-                        me.button(
-                            "Remove", on_click=on_remove_color, key=f"brand-rm-{i}"
+                        icon_action(
+                            label="Remove colour",
+                            on_click=on_remove_color,
+                            value=str(i),
+                            key=f"brand-rm-{s.form_key}-{i}",
                         )
                 if len(kit["colors"]) < brand_kit.MAX_COLORS:
                     me.button(

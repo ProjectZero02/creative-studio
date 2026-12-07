@@ -74,6 +74,7 @@ AR_TEXT: dict[str, str] = {
     "Large": "كبير",
     "Save brand": "حفظ العلامة",
     "Add brand": "إضافة علامة",
+    "Remove colour": "إزالة اللون",
     "No brands yet": "لا توجد علامات بعد",
     "Add a logo, colours and tone to use on images, videos and films.": "أضف شعارًا وألوانًا ونبرة لاستخدامها في الصور والفيديوهات والأفلام.",
     "Saved.": "تم الحفظ.",
