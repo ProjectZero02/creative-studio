@@ -27,7 +27,7 @@ MODEL_ID = re.compile(
     r"^(gemini|veo|imagen|lyria|chirp|virtual-try-on)-[a-z0-9.]+(-[a-z0-9.]+)*$"
 )
 # Ids in config that are not billable model calls.
-NOT_MODELS = {"gemini-2"}
+NOT_MODELS = {"gemini-2", "gemini-tts"}  # gemini-tts is a model family name
 
 EXPECTED_KIND = [
     ("veo", "video"),
