@@ -31,6 +31,7 @@ from common.prompt_settings import SettingLimits
 from common.prompt_template_service import prompt_template_service
 from common.storage import store_to_gcs
 from common.utils import create_display_url, https_url_to_gcs_uri
+from components import brand_picker
 from components.studio_chips import change_value, chip_menu, chip_options
 from components.composer.composer import (
     composer,
@@ -241,8 +242,9 @@ class PageState:
     settings_notice: str = ""
     settings_undo_json: str = ""
     settings_ignored_json: str = ""
-    # Add the brand kit's colours and tone to the prompt (common/brand_kit.py).
-    apply_brand: bool = False
+    # Brand added to the prompt: "" is the default brand, "none" is no brand
+    # (components/brand_picker.py).
+    brand_id: str = ""
 
 
 on_aspect_ratio_change = get_on_aspect_ratio_change(PageState)
@@ -419,13 +421,10 @@ def _image_chips(state: "PageState", model_config):
 
 
 def _brand_chip(state: "PageState") -> None:
-    chip_menu(
+    brand_picker.brand_chip(
         key="img_chip_brand",
-        label="Apply my brand: colours and tone",
-        icon="style",
-        kind="toggle",
-        value="Brand",
-        checked=state.apply_brand,
+        owner=me.state(AppState).user_email,
+        choice=state.brand_id,
         on_change=on_chip_image_brand,
     )
 
@@ -822,15 +821,7 @@ def on_chip_image_size(e: me.WebEvent):
 
 
 def on_chip_image_brand(e: me.WebEvent):
-    state = me.state(PageState)
-    on = change_value(e) == "true"
-    if on and brand_kit.is_empty(brand_kit.load(me.state(AppState).user_email)):
-        state.apply_brand = False
-        state.settings_notice = "Your brand is empty. Set it up on the My brand page first."
-        state.settings_undo_json = ""
-        yield
-        return
-    state.apply_brand = on
+    me.state(PageState).brand_id = change_value(e)
     yield
 
 
@@ -1322,10 +1313,9 @@ def _generate_and_save(
         state.generation_complete = False
         progress_start(state, _image_stages(bool(input_gcs_uris)))
         yield
-    if state.apply_brand:
-        brand_line = brand_kit.prompt_line(brand_kit.load(app_state.user_email))
-        if brand_line:
-            base_prompt = f"{base_prompt}\n\n{brand_line}"
+    base_prompt = brand_kit.apply(
+        base_prompt, brand_picker.resolve(app_state.user_email, state.brand_id)
+    )
     final_prompt = _get_appended_prompt(base_prompt, state.num_images_to_generate)
     model_config_for_run = get_gemini_image_model_config(state.selected_model)
     # final_prompt = base_prompt
