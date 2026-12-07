@@ -542,6 +542,8 @@ def _save(state: dict) -> None:
 def _enabled() -> bool:
     if os.environ.get("MODEL_CATALOG_REFRESH", "on").strip().lower() in ("off", "false", "0"):
         return False
+    if "PYTEST_CURRENT_TEST" in os.environ:  # never a live listing from tests
+        return False
     return not _local()
 
 
@@ -658,7 +660,10 @@ def _register(entry: dict, model_id: str, family: str) -> str:
     }
     label = entry.get("label") or model_id
     if family == "nano-banana":
-        from config.gemini_image_models import GEMINI_IMAGE_MODELS, get_gemini_image_model_config
+        from config.gemini_image_models import (
+            GEMINI_IMAGE_MODELS,
+            get_gemini_image_model_config,
+        )
 
         src = get_gemini_image_model_config(base)
         if not src:
