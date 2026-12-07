@@ -36,6 +36,8 @@ frame, references, input video...) and ``all_inputs()`` all of them.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 from typing import Any
 
 from common.i18n import current_lang, tx
@@ -67,7 +69,7 @@ _LABELS = {
     "pace": "Pace",
     "length": "Length",
     "count": "Number",
-    "brand": "Brand colours",
+    "brand": "Brand",
     "search": "Search grounding",
     "thinking": "Thinking",
     "mode": "Mode",
@@ -244,7 +246,7 @@ def _image_fields() -> list[dict]:
                 show_if={"model": multi},
             )
         )
-    out.append(_field("brand", OFF, tier="advanced", type="toggle"))
+    out.append(_brand_field())
     search = [m.model_name for m in GEMINI_IMAGE_MODELS if m.supports_search]
     if search:
         out.append(
@@ -431,7 +433,36 @@ def _video_fields() -> list[dict]:
                     show_if={"model": enhance},
                 )
             )
+    out.append(_brand_field())
     return out
+
+
+# ---------------------------------------------------------------- brand
+
+# Whose brands the Brand field lists. The field list is shared, so callers
+# that know the person wrap fields()/clean() in for_owner(owner).
+_OWNER: contextvars.ContextVar[str] = contextvars.ContextVar("studio_owner", default="")
+
+
+@contextlib.contextmanager
+def for_owner(owner: str):
+    """List `owner`'s brands in the Brand field inside this block."""
+    token = _OWNER.set(owner or "")
+    try:
+        yield
+    finally:
+        _OWNER.reset(token)
+
+
+def _brand_field() -> dict:
+    """The person's brands (audit B5); the default brand is picked first."""
+    from common import brand_kit
+
+    owner = _OWNER.get()
+    pairs = brand_kit.choice_options(owner) if owner else [(brand_kit.NO_BRAND, "No brand")]
+    default = brand_kit.choice_id(owner, "") if owner else brand_kit.NO_BRAND
+    # In the settings row; a person with no brands has one option, so Home hides it.
+    return _field("brand", default, _opts(pairs))
 
 
 def _video_inputs() -> list[dict]:
@@ -780,6 +811,7 @@ def _film_fields() -> list[dict]:
             tier="advanced",
             show_if={"length": ["auto"], "source": ["idea"]},
         ),
+        _brand_field(),
     ]
 
 

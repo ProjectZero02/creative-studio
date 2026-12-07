@@ -228,8 +228,9 @@ def test_image_runner_passes_every_setting(monkeypatch, no_library):
         return ["gs://b/1.png"], 1.0, [""], None, []
 
     monkeypatch.setattr(gemini, "generate_image_from_prompt_and_images", fake)
-    monkeypatch.setattr(brand_kit, "load", lambda _o: {"name": "Acme"})
-    monkeypatch.setattr(brand_kit, "prompt_line", lambda _k: "Brand: Acme.")
+    monkeypatch.setattr(brand_kit, "_store", brand_kit.MemoryBrandStore())
+    brand_kit.forget()
+    acme = brand_kit.save_brand(OWNER, {"name": "Acme"})
     job = LiveJob(
         id="i",
         owner=OWNER,
@@ -241,7 +242,7 @@ def test_image_runner_passes_every_setting(monkeypatch, no_library):
             "settings": {
                 "model": "gemini-3-pro-image",
                 "size": "4K",
-                "brand": "on",
+                "brand": acme["id"],
                 "search": "on",
             },
             "inputs": {"references": [{"uri": "gs://b/ref.png"}]},
@@ -252,6 +253,7 @@ def test_image_runner_passes_every_setting(monkeypatch, no_library):
     assert calls["model_name"] == "gemini-3-pro-image" and calls["image_size"] == "4K"
     assert calls["use_search"] is True and calls["images"] == ["gs://b/ref.png"]
     assert calls["aspect_ratio"] == "16:9" and "Brand: Acme." in calls["prompt"]
+    brand_kit.forget()
     assert calls["thinking_level"] is None  # 3 Pro has no thinking setting
     assert job.stage == 3
 

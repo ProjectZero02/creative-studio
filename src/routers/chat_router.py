@@ -152,10 +152,11 @@ async def upload(request: Request) -> dict:
 @router.get("/options")
 def options(request: Request) -> dict:
     """The Home box's type controls: ``{"image": [field, ...], ...}``."""
-    _caller(request)
-    from services.studio_options import all_fields, all_inputs
+    owner = _caller(request)
+    from services.studio_options import all_fields, all_inputs, for_owner
 
-    return {"kinds": all_fields(), "inputs": all_inputs()}
+    with for_owner(owner):
+        return {"kinds": all_fields(), "inputs": all_inputs()}
 
 
 @router.post("/job")
