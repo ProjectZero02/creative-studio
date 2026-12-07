@@ -34,7 +34,17 @@ Projects:
   ``{"project", "chats" (no messages), "media"}``, where media is every
   finished job with a picture, video or sound across its chats.
 
-Everything is per caller (signed-in email); another owner's id is 404.
+Sharing (view only):
+- ``GET /api/chats/{id}`` and ``GET /api/projects/{id}`` also answer people
+  the chat or project is shared with (a shared project's chats too), with
+  ``"access": "view"`` and the owner's email; the owner gets ``"owner"``.
+- ``GET /api/shared`` lists ``{"chats", "projects"}`` shared with the caller.
+- ``GET/POST/DELETE /api/chats/{id}/share`` and ``/api/projects/{id}/share``
+  (owner only) list, add and remove people: ``{"email"}``. Only an existing,
+  active user of this app can be added.
+- ``GET /api/people?q=`` suggests up to 8 active users for the Share field.
+
+Everything else is per caller (signed-in email); another owner's id is 404.
 Writes must come from this site and send JSON (same guards as /api/chat).
 """
 
@@ -53,6 +63,8 @@ router = APIRouter(prefix="/api", tags=["chats"])
 CHAT_FIELDS = ("title", "project_id", "pinned", "messages", "job_ids")
 # Ids a page may choose for a new chat (same shape as chat_store.new_id()).
 CLIENT_ID = re.compile(r"[0-9a-f]{12}")
+PEOPLE_LIMIT = 8  # suggestions one /api/people call returns
+PEOPLE_MIN_QUERY = 2
 
 
 async def _body(request: Request) -> dict:
@@ -139,13 +151,23 @@ async def create_chat(request: Request) -> dict:
     return {"chat": await run_in_threadpool(_save_chat, chat, owner)}
 
 
+def _for_viewer(doc: dict) -> dict:
+    """A shared chat or project as a viewer sees it: no list of who else
+    can see it."""
+    return {k: v for k, v in doc.items() if k != "shared_with"}
+
+
 @router.get("/chats/{chat_id}")
 def get_chat(chat_id: str, request: Request) -> dict:
-    owner = _caller(request)
-    chat = chat_store.get_store().get_chat(chat_id, owner)
+    caller = _caller(request)
+    store = chat_store.get_store()
+    chat = store.get_chat(chat_id, caller)
+    if chat:
+        return {"chat": chat, "access": "owner"}
+    chat = store.view_chat(chat_id, caller)
     if not chat:
         raise HTTPException(status_code=404, detail="Not found")
-    return {"chat": chat}
+    return {"chat": _for_viewer(chat), "access": "view", "owner": chat["owner"]}
 
 
 @router.patch("/chats/{chat_id}")
@@ -197,16 +219,25 @@ async def create_project(request: Request) -> dict:
 
 @router.get("/projects/{project_id}")
 def get_project(project_id: str, request: Request) -> dict:
-    owner = _caller(request)
+    caller = _caller(request)
     store = chat_store.get_store()
-    project = store.get_project(project_id, owner)
+    project = store.view_project(project_id, caller)
     if not project:
         raise HTTPException(status_code=404, detail="Not found")
-    chats = store.list_chats(owner, project_id)
+    chats = store.project_chats(project)
+    if chat_store.owns(project["owner"], caller):
+        return {
+            "project": project,
+            "chats": [chat_store.summary(c) for c in chats],
+            "media": chat_store.chat_media(chats),
+            "access": "owner",
+        }
     return {
-        "project": project,
-        "chats": [chat_store.summary(c) for c in chats],
+        "project": _for_viewer(project),
+        "chats": [_for_viewer(chat_store.summary(c)) for c in chats],
         "media": chat_store.chat_media(chats),
+        "access": "view",
+        "owner": project["owner"],
     }
 
 
@@ -232,3 +263,118 @@ async def delete_project(project_id: str, request: Request) -> dict:
     if not ok:
         raise HTTPException(status_code=404, detail="Not found")
     return {"ok": True}
+
+
+# -- sharing (view only) -------------------------------------------------
+
+KINDS = {"chats": chat_store.CHATS, "projects": chat_store.PROJECTS}
+
+
+def _users():
+    from common.user_store import get_user_store
+
+    return get_user_store()
+
+
+def _active_user(email: str) -> dict | None:
+    record = _users().get(email)
+    return record if record and record.get("active") else None
+
+
+def _person(email: str) -> dict:
+    record = _users().get(email) or {}
+    return {"email": email, "name": record.get("name") or ""}
+
+
+def _owned_doc(kind: str, doc_id: str, owner: str) -> dict:
+    store = chat_store.get_store()
+    if kind == chat_store.CHATS:
+        doc = store.get_chat(doc_id, owner)
+    else:
+        doc = store.get_project(doc_id, owner)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Not found")
+    return doc
+
+
+def _people(doc: dict) -> dict:
+    return {"people": [_person(e) for e in doc.get("shared_with") or []]}
+
+
+def _change_share(kind: str, doc_id: str, owner: str, email: str, add: bool) -> dict:
+    store = chat_store.get_store()
+    try:
+        if add:
+            doc = store.share(kind, doc_id, owner, email)
+        else:
+            doc = store.unshare(kind, doc_id, owner, email)
+    except chat_store.ChatAccessError as exc:
+        raise HTTPException(status_code=404, detail="Not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _people(doc)
+
+
+@router.get("/shared")
+def shared_with_me(request: Request) -> dict:
+    found = chat_store.get_store().shared_with_me(_caller(request))
+    return {
+        "chats": [_for_viewer(chat_store.summary(c)) for c in found["chats"]],
+        "projects": [_for_viewer(p) for p in found["projects"]],
+    }
+
+
+@router.get("/people")
+def people(request: Request, q: str = "") -> dict:
+    """Active users whose email or name starts with ``q`` (the Share field's
+    suggestions). Emails and names only."""
+    caller = chat_store.email_key(_caller(request))
+    query = q.strip().lower()
+    if len(query) < PEOPLE_MIN_QUERY:
+        return {"people": []}
+    rows = []
+    for record in _users().list_users():
+        email = chat_store.email_key(record.get("email"))
+        name = str(record.get("name") or "")
+        if not record.get("active") or not email or email == caller:
+            continue
+        words = [email, *name.lower().split()]
+        if any(w.startswith(query) for w in words):
+            rows.append({"email": email, "name": name})
+        if len(rows) >= PEOPLE_LIMIT:
+            break
+    return {"people": rows}
+
+
+@router.get("/{kind}/{doc_id}/share")
+def list_shares(kind: str, doc_id: str, request: Request) -> dict:
+    if kind not in KINDS:
+        raise HTTPException(status_code=404, detail="Not found")
+    return _people(_owned_doc(KINDS[kind], doc_id, _caller(request)))
+
+
+@router.post("/{kind}/{doc_id}/share")
+async def add_share(kind: str, doc_id: str, request: Request) -> dict:
+    if kind not in KINDS:
+        raise HTTPException(status_code=404, detail="Not found")
+    owner = _caller(request)
+    body = await _body(request)
+    email = chat_store.email_key(body.get("email"))
+    _owned_doc(KINDS[kind], doc_id, owner)
+    if not email or not await run_in_threadpool(_active_user, email):
+        raise HTTPException(status_code=400, detail="No active user has that email.")
+    return await run_in_threadpool(
+        _change_share, KINDS[kind], doc_id, owner, email, True
+    )
+
+
+@router.delete("/{kind}/{doc_id}/share")
+async def remove_share(kind: str, doc_id: str, request: Request) -> dict:
+    if kind not in KINDS:
+        raise HTTPException(status_code=404, detail="Not found")
+    owner = _caller(request)
+    body = await _body(request)
+    email = chat_store.email_key(body.get("email"))
+    return await run_in_threadpool(
+        _change_share, KINDS[kind], doc_id, owner, email, False
+    )
