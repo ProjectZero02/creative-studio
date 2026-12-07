@@ -2314,14 +2314,15 @@ class GmHomeChat extends LitElement {
     /* Dropping a picture or a job card on the box. */
     .box.drop { border-color: var(--sys-primary, #1a73e8); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sys-primary, #1a73e8) 30%, transparent); }
 
-    /* Jobs panel: a card floating on the right; the page makes room for it
-       on wide screens, it overlays on mid widths, and is a bottom sheet on phones. */
+    /* Jobs panel: the right-hand twin of the side menu (full height, flush to
+       the edge, the same --gm-panel fill); the page makes room for it on wide
+       screens, it overlays on mid widths, and is a bottom sheet on phones. */
     :host { --gm-jobs-w: 340px; transition: padding 280ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-    @media (min-width: 1100px) { :host([panel]) { padding-inline-end: calc(var(--gm-jobs-w) + 16px); } }
+    @media (min-width: 1100px) { :host([panel]) { padding-inline-end: var(--gm-jobs-w); } }
     .jobs {
-      position: fixed; z-index: 30; top: 12px; bottom: 12px; inset-inline-end: 12px; width: var(--gm-jobs-w);
-      display: flex; flex-direction: column; border-radius: 24px; overflow: hidden;
-      background: var(--gm-panel, #1d1f25); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
+      position: fixed; z-index: 30; top: 0; bottom: 0; inset-inline-end: 0; width: var(--gm-jobs-w);
+      display: flex; flex-direction: column; border-radius: 0; overflow: hidden;
+      background: var(--gm-panel, #1d1f25); box-shadow: none;
       animation: jobs-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     @keyframes jobs-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -2330,7 +2331,13 @@ class GmHomeChat extends LitElement {
     .jobs-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 18px; font-size: 15px; }
     .jobs-count { color: var(--sys-on-surface-variant, #6b7280); font-size: 13.5px; flex: 1; }
     .icon.sm { width: 36px; height: 36px; }
-    .jobs-list { list-style: none; margin: 0; padding: 4px 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    /* The scrollbar sits on the panel's inner edge (left; right in Arabic):
+       the list runs in the opposite direction, its cards in the page's. */
+    .jobs-list { list-style: none; margin: 0; padding: 4px 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; flex: 1;
+      direction: rtl; }
+    .jobs-list > * { direction: ltr; }
+    :host-context([dir='rtl']) .jobs-list { direction: ltr; }
+    :host-context([dir='rtl']) .jobs-list > * { direction: rtl; }
     .pj { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 18px; background: var(--gm-tonal, rgba(127, 127, 127, 0.08)); }
     .pj[draggable='true'] { cursor: grab; }
     .pj-media { border-radius: 12px; overflow: hidden; line-height: 0; }
