@@ -42,7 +42,8 @@
  * recall past prompts.
  */
 import { LitElement, css, html, nothing, svg as svgPart } from '/ui/vendor/lit-3.2.1.js';
-import { detectKind } from './detect_kind.js';
+import { detectKind, detectSettings } from './detect_kind.js';
+import { notifyDone } from '../notify/notify_util.js';
 import './gm_audio.js';
 
 const STORE = 'gm-home-chat';
@@ -191,6 +192,8 @@ class GmHomeChat extends LitElement {
     _hasText: { state: true },
     _lock: { state: true },
     _auto: { state: true },
+    _over: { state: true },
+    _fixed: { state: true },
     _dismissed: { state: true },
     _enhancing: { state: true },
     _undo: { state: true },
@@ -233,6 +236,12 @@ class GmHomeChat extends LitElement {
     // removed; read from the text (detect_kind.js) it follows the words.
     this._lock = '';
     this._auto = null; // { kind, word } from the text
+    // Settings for this message only, shown in the pills and never saved:
+    // read from the text ("2k 16:9 with nano banana pro", detect_kind.js)...
+    this._over = null; // { kind, values }
+    // ...or set by an action (Animate: video from the picture).
+    this._fixed = {}; // { kind: { name: value } }
+    this._hand = new Set(); // fields the person picked by hand for this message
     this._dismissed = ''; // a detected mode the person turned off for this message
     this._enhancing = false;
     this._undo = null; // { before, after } until the enhanced text is edited
@@ -306,6 +315,7 @@ class GmHomeChat extends LitElement {
     this._dismissed = '';
     this._menu = null;
     this._adv = false;
+    this._detect(); // the typed words may name this type's settings
     this.updateComplete.then(() => { if (this._ta) { this._ta.focus(); this._armed = true; } });
   }
 
@@ -326,7 +336,7 @@ class GmHomeChat extends LitElement {
   /** The fields shown for a type, each with its current value and choices. */
   _fields(kind) {
     const list = this._options[kind] || [];
-    const mine = this._settings[kind] || {};
+    const mine = { ...(this._settings[kind] || {}), ...this._msgSettings(kind) };
     const out = [];
     const picked = {};
     list.forEach((f) => {
@@ -361,8 +371,33 @@ class GmHomeChat extends LitElement {
   }
 
   _setField(kind, name, value) {
+    // A pick by hand beats what the text or an action set for this message.
+    this._hand.add(name);
+    if (this._over && this._over.kind === kind && name in this._over.values) {
+      const values = { ...this._over.values };
+      delete values[name];
+      this._over = { kind, values };
+    }
+    if (this._fixed[kind] && name in this._fixed[kind]) {
+      const mine = { ...this._fixed[kind] };
+      delete mine[name];
+      this._fixed = { ...this._fixed, [kind]: mine };
+    }
     this._settings = { ...this._settings, [kind]: { ...(this._settings[kind] || {}), [name]: value } };
     try { localStorage.setItem(SETTINGS, JSON.stringify(this._settings)); } catch (_) { /* ignore */ }
+  }
+
+  /** This message's own settings for a type (from the text or an action). */
+  _msgSettings(kind) {
+    const read = this._over && this._over.kind === kind ? this._over.values : {};
+    return { ...read, ...(this._fixed[kind] || {}) };
+  }
+
+  /** A new message starts from the saved settings again. */
+  _clearMsgSettings() {
+    this._over = null;
+    this._fixed = {};
+    this._hand = new Set();
   }
 
   get _s() {
@@ -459,6 +494,9 @@ class GmHomeChat extends LitElement {
     const typed = (text ?? this._ta?.value ?? '').trim();
     const files = this._files.filter((f) => f.handle);
     if ((!typed && !files.length) || this._busy || this._files.some((f) => f.busy)) return;
+    // Read the final words now: Enter can come before the delayed read.
+    clearTimeout(this._detectTimer);
+    if (text === undefined) this._detect();
     if (typed) remember(typed);
     const mode = this._mode;
     if (mode) {
@@ -470,6 +508,7 @@ class GmHomeChat extends LitElement {
     this._hasText = false;
     this._sug = '';
     this._auto = null;
+    this._clearMsgSettings();
     this._dismissed = '';
     const said = typed || this._s.attach_default || 'What can you make from this?';
     const message = files.length ? `[Attached: ${files.map((f) => f.handle).join(', ')}] ${said}` : said;
@@ -582,6 +621,7 @@ class GmHomeChat extends LitElement {
     this._hasText = false;
     this._sug = '';
     this._auto = null;
+    this._clearMsgSettings();
     this._dismissed = '';
     this._files = [];
     this._adv = false;
@@ -756,6 +796,7 @@ class GmHomeChat extends LitElement {
     this._files = [];
     this._lock = '';
     this._auto = null;
+    this._clearMsgSettings();
     this._dismissed = '';
     this._menu = null;
     this._adv = false;
@@ -876,6 +917,7 @@ class GmHomeChat extends LitElement {
     } catch (_) { /* below */ }
     if (!chat) { this._newChat(); return; }
     clearTimeout(this._timer);
+    this._clearMsgSettings();
     this._loading = true;
     const jobs = {};
     const msgs = (chat.messages || []).map((m) => {
@@ -1390,6 +1432,14 @@ class GmHomeChat extends LitElement {
     this._auto = found;
     if (!text.trim()) this._dismissed = '';
     if ((found ? found.kind : '') !== before && this._dismissed && found && found.kind !== this._dismissed) this._dismissed = '';
+    // The settings the words ask for ("2k", "16:9", "nano banana pro"), on
+    // top of the saved ones; anything picked by hand stays as picked.
+    const kind = this._mode;
+    if (!kind || !text.trim()) { this._over = null; return; }
+    const values = detectSettings(text, this._options[kind], { ...(this._settings[kind] || {}), ...(this._fixed[kind] || {}) });
+    this._hand.forEach((name) => { delete values[name]; });
+    const same = this._over && this._over.kind === kind && JSON.stringify(this._over.values) === JSON.stringify(values);
+    if (!same) this._over = { kind, values };
   }
 
   _fit() {
