@@ -15,6 +15,7 @@
 
 import json
 
+import pytest
 from PIL import Image
 
 from common import brand_kit as bk
@@ -42,6 +43,36 @@ def test_prompt_line():
     assert line.startswith("Brand: Acme Labs.")
     assert "#1a73e8, #ffffff" in line and "Tone of voice: warm and plain." in line
     assert bk.prompt_line({}) == ""
+
+
+@pytest.mark.parametrize(
+    "prompt, wanted",
+    [
+        ("A cat on a sofa", False),
+        ("A textured wall in context", False),
+        ("A billboard with our logo", True),
+        ("Poster with the headline Summer Sale", True),
+        ("Add our tagline under the bottle", True),
+        ("A mug, no logo please", False),
+        ("Product shot without any text", False),
+        ("Do not add a logo on the shirt", False),
+        ("A logo-free banner", False),
+    ],
+)
+def test_logos_and_text_follow_the_prompt(prompt, wanted):
+    assert bk.wants_marks(prompt) is wanted
+    line = bk.prompt_line(KIT, prompt)
+    assert ("Don't add logos or text." in line) is not wanted
+    assert ("uses the Acme Labs name and logo" in line) is wanted
+
+
+def test_logo_reference_only_when_asked():
+    assert bk.logo_reference("A cat", KIT) == ""
+    assert bk.logo_reference("A cat with our logo", KIT) == "gs://b/logo.png"
+    assert bk.logo_reference("A cat with our logo", {"name": "Acme"}) == ""
+    out = bk.apply("A cat with our logo", KIT, logo_attached=True)
+    assert "attached brand logo" in out
+    assert "attached" not in bk.apply("A cat with our logo", KIT)
 
 
 def test_story_prompts_carry_the_brand_only_when_on():
