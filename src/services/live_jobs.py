@@ -691,8 +691,16 @@ def _real_image(job: LiveJob) -> RunResult:
 
     settings = job_settings(job)
     job.progress(0)
-    model = settings.get("model") or None
-    cfg = get_gemini_image_model_config(model or "")
+    from config.default import Default
+    from config.model_rank import default_value
+
+    # The model actually called: its limits apply and the Library names it,
+    # also when Home's picker is left on the default.
+    model = settings.get("model") or default_value(
+        "image", Default().GEMINI_IMAGE_GEN_MODEL
+    )
+    cfg = get_gemini_image_model_config(model)
+    size = settings.get("size") or "1K"
     inputs = _gcs(_image_refs(job))
     if cfg:
         inputs = inputs[: cfg.max_input_images]
@@ -710,7 +718,7 @@ def _real_image(job: LiveJob) -> RunResult:
             gcs_folder="gemini_image_generations",
             file_prefix="live_image",
             candidate_count=1,
-            image_size=settings.get("size") or "1K",
+            image_size=size,
             use_search=settings.get("search", "on") == "on"
             and bool(cfg and cfg.supports_search),
             thinking_level=(settings.get("thinking") or "HIGH")
@@ -732,10 +740,14 @@ def _real_image(job: LiveJob) -> RunResult:
         MediaItem(
             gcs_uris=gcs_uris,
             captions=captions,
-            prompt=job.prompt,
+            # What was sent (brand and count added), and what was typed.
+            prompt=prompt,
+            original_prompt=job.prompt if prompt != job.prompt else None,
             mime_type="image/png",
             aspect=aspect,
-            model=model or "",
+            image_size=size,
+            num_images=len(gcs_uris),
+            model=model,
             user_email=job.owner,
             source_images_gcs=inputs,
             comment="generated from Home",
@@ -987,8 +999,8 @@ def _real_music(job: LiveJob) -> RunResult:
         MediaItem(
             user_email=job.owner,
             timestamp=datetime.datetime.now(datetime.UTC),
-            prompt=job.prompt,
-            original_prompt=job.prompt,
+            prompt=prompt,
+            original_prompt=job.prompt if prompt != job.prompt else None,
             model=model_name,
             mime_type="audio/wav",
             generation_time=time.time() - start,
@@ -1099,6 +1111,9 @@ def _real_voice(job: LiveJob) -> RunResult:
             gcsuri=gcs_uri,
             voice=request.voice,
             language_code=request.language_code,
+            style_prompt=request.style_notes or None,
+            custom_pronunciations=list(request.pronunciations or []),
+            volume_gain_db=request.volume_gain_db or None,
         )
     )
     return RunResult(

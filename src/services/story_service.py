@@ -1467,7 +1467,6 @@ def film_media_item(story: Story, final_uri: str, owner: str, default_model: str
         mode="story_studio",
         model=max(set(used), key=used.count) if used else default_model,
         prompt=story.idea,
-        original_prompt=story.idea,
         aspect=story.aspect_ratio,
         resolution=story_resolution(story),
         duration=float(sum(s.duration for s in story.scenes)),
