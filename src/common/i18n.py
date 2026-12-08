@@ -254,6 +254,7 @@ EN: dict[str, str] = {
     ),
     "error.quota": "The model is busy (quota reached). Wait a minute and try again.",
     "error.safety": "The request was blocked by safety filters. Try rewording the prompt.",
+    "error.invalid": "The model didn't accept these settings. Try another shape or size.",
     "dialog.close": "Close",
     "dialog.error_title": "Generation Error",
     # Sign-in page (/login)
@@ -845,6 +846,7 @@ AR: dict[str, str] = {
     ),
     "error.quota": "النموذج مشغول حاليًا (بلغت الحصة حدّها). انتظر دقيقة ثم حاول مجددًا.",
     "error.safety": "حظرت فلاتر الأمان هذا الطلب. جرّب إعادة صياغة الوصف.",
+    "error.invalid": "لم يقبل النموذج هذه الإعدادات. جرّب شكلًا أو حجمًا آخر.",
     "dialog.close": "إغلاق",
     "dialog.error_title": "خطأ في الإنشاء",
     "login.title": "تسجيل الدخول | Creative Studio",

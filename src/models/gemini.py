@@ -167,7 +167,21 @@ def generate_image_from_prompt_and_images(
     for i, img in enumerate(images):
         analytics_logger.info(f"  Image {i}: {img}")
 
-    from config.gemini_image_models import NO_SEARCH_RATIOS
+    from config.gemini_image_models import (
+        NO_SEARCH_RATIOS,
+        fit_image_settings,
+        get_gemini_image_model_config,
+    )
+
+    # Never send a shape or size the model refuses (400 INVALID_ARGUMENT).
+    fitted = fit_image_settings(
+        get_gemini_image_model_config(model_name), aspect_ratio, image_size
+    )
+    if fitted != (aspect_ratio, image_size):
+        analytics_logger.info(
+            f"{model_name}: {aspect_ratio}/{image_size} moved to {fitted[0]}/{fitted[1]}"
+        )
+        aspect_ratio, image_size = fitted
 
     if aspect_ratio in NO_SEARCH_RATIOS and (use_search or use_image_search):
         # Search grounding can use up the tokens before the image is drawn on

@@ -327,6 +327,7 @@ _PLAIN_ERRORS = {
     "CLIENT_TIMEOUT": "This took too long. Try again.",
     "AUTH_ERROR": "The app is not allowed to call this model. Check the project setup.",
     "UPSTREAM_FAILURE": "The model service had an error. Try again.",
+    "INVALID_ARGUMENT": "The model didn't accept these settings. Try another shape or size.",
 }
 
 

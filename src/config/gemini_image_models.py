@@ -190,9 +190,9 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
         # spike): the literal id works without a custom base_url, so the flag
         # stays False. See nanobanana-2.1-spike-2026-10-06.md.
         requires_base_url=False,
-        # Doc: 15 aspect ratios, including 9:21. Ordered to match the sibling
-        # gemini-3.1-flash-image entry, with the 2.1-only 9:21 appended. The
-        # extreme ones were probed live (see NO_SEARCH_RATIOS).
+        # The doc lists 15 ratios including 9:21, but the API refuses 9:21
+        # (400 INVALID_ARGUMENT, probed live 2026-12-08 with
+        # scripts/spikes/image_ratio_probe.py). These 14 all returned images.
         supported_aspect_ratios=[
             "1:1",
             "3:2",
@@ -208,7 +208,6 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
             "9:16",
             "16:9",
             "21:9",
-            "9:21",
         ],
         supported_image_sizes=["1K", "2K", "4K"],
         # Doc input MIME: png/jpeg/webp/heic/heif; video input is supported.
@@ -227,6 +226,43 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
         supports_thinking=True,
     ),
 ]
+
+
+def _ratio_value(ratio: str) -> float | None:
+    try:
+        w, h = (float(x) for x in str(ratio).split(":"))
+    except (TypeError, ValueError):
+        return None
+    return w / h if w > 0 and h > 0 else None
+
+
+def fit_image_settings(
+    cfg: "GeminiImageModelConfig | None", aspect: str, size: str | None
+) -> tuple[str, str | None]:
+    """``aspect`` and ``size`` moved onto what ``cfg`` supports.
+
+    A shape the model refuses (an old saved setting, a typed "9:21") becomes
+    the supported shape closest to it; an unsupported size becomes the
+    nearest smaller one, else the model's first. Unknown models pass through.
+    """
+    if cfg is None:
+        return aspect, size
+    ratios = cfg.supported_aspect_ratios
+    if aspect not in ratios and ratios:
+        wanted = _ratio_value(aspect)
+        if wanted is None:
+            aspect = "1:1" if "1:1" in ratios else ratios[0]
+        else:
+            aspect = min(
+                ratios, key=lambda r: abs((_ratio_value(r) or 1.0) - wanted)
+            )
+    sizes = cfg.supported_image_sizes
+    if size and sizes and size not in sizes:
+        order = ["512", "1K", "2K", "4K"]
+        rank = order.index(size) if size in order else 1
+        smaller = [s for s in sizes if s in order and order.index(s) <= rank]
+        size = smaller[-1] if smaller else sizes[0]
+    return aspect, size
 
 
 def get_gemini_image_model_config(
