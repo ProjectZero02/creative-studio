@@ -1079,7 +1079,7 @@ class GmHomeChat extends LitElement {
   // ---------------------------------------------------------------- menus
 
   /**
-   * Open a dropdown under (or above) its button. items: [{ label, value?,
+   * Open a dropdown under its button. items: [{ label, value?,
    * checked?, icon?, hint?, run }]. One menu at a time; Esc, a click outside
    * or a scroll closes it. Arrow keys move between items.
    */
@@ -1087,16 +1087,29 @@ class GmHomeChat extends LitElement {
     e.stopPropagation();
     if (this._menu && this._menu.id === id) { this._menu = null; return; }
     const r = e.currentTarget.getBoundingClientRect();
-    const h = Math.min(360, items.length * 40 + 16);
-    const below = window.innerHeight - r.bottom;
-    const up = below < h + 12 && r.top > below;
+    // Always below the button (never flipped above), as tall as the room
+    // left allows; the list scrolls inside itself.
+    const max = Math.max(160, Math.floor(window.innerHeight - r.bottom - 6 - 8));
     const w = Math.max(opts.width || 220, r.width);
     const x = Math.min(Math.max(8, opts.alignEnd ? r.right - w : r.left), window.innerWidth - w - 8);
-    this._menu = { id, items, x, w, y: up ? window.innerHeight - r.top + 6 : r.bottom + 6, up, title: opts.title || '' };
+    this._menu = { id, items, x, w, y: r.bottom + 6, max, title: opts.title || '' };
     this.updateComplete.then(() => {
       const pop = this.renderRoot.querySelector('.pop');
-      (pop?.querySelector('[aria-checked="true"]') || pop?.querySelector('button'))?.focus();
+      this._showItem(pop, pop?.querySelector('[aria-checked="true"]') || pop?.querySelector('button'));
     });
+  }
+
+  // Focus a menu item and scroll only the menu to it: focus() and
+  // scrollIntoView() can scroll the page too, which closes the menu.
+  _showItem(pop, item) {
+    if (!item) return;
+    item.focus({ preventScroll: true });
+    if (!pop) return;
+    const top = item.getBoundingClientRect().top - pop.getBoundingClientRect().top + pop.scrollTop;
+    if (top < pop.scrollTop) pop.scrollTop = top - 6;
+    else if (top + item.offsetHeight > pop.scrollTop + pop.clientHeight) {
+      pop.scrollTop = top + item.offsetHeight - pop.clientHeight + 6;
+    }
   }
 
   _menuKey(e) {
@@ -1109,7 +1122,7 @@ class GmHomeChat extends LitElement {
     else if (e.key === 'End') next = items.length - 1;
     else if (e.key === 'Tab') { this._menu = null; return; }
     else if (this._isTypeKey(e)) { e.preventDefault(); next = this._typeahead(e.key, items.map((b) => b.dataset.l || b.textContent), at); }
-    if (next >= 0) { e.preventDefault(); items[next].focus(); items[next].scrollIntoView({ block: 'nearest' }); }
+    if (next >= 0) { e.preventDefault(); this._showItem(e.currentTarget, items[next]); }
   }
 
   _isTypeKey(e) {
@@ -1143,8 +1156,8 @@ class GmHomeChat extends LitElement {
   _popover() {
     const m = this._menu;
     if (!m) return nothing;
-    const pos = `left:${m.x}px;width:${m.w}px;${m.up ? `bottom:${m.y}px` : `top:${m.y}px`}`;
-    return html`<div class="pop ${m.up ? 'up' : ''}" role="menu" aria-label=${m.title} style=${pos} @keydown=${this._menuKey}>
+    const pos = `left:${m.x}px;width:${m.w}px;top:${m.y}px;max-height:min(360px, 60vh, ${m.max}px)`;
+    return html`<div class="pop" role="menu" aria-label=${m.title} style=${pos} @keydown=${this._menuKey}>
       ${m.title ? html`<div class="pop-title">${m.title}</div>` : nothing}
       ${m.items.map((it) => (it.sep ? html`<div class="pop-sep" role="separator"></div>` : html`
         <button type="button" data-l=${typeof it.label === 'string' ? it.label : nothing} role=${it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked=${it.checked === undefined ? nothing : String(!!it.checked)}
@@ -2233,7 +2246,6 @@ class GmHomeChat extends LitElement {
     .pop::-webkit-scrollbar-thumb, .jobs-list::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px;
       background: var(--gm-scroll-thumb, rgba(127, 127, 127, 0.35)) padding-box; }
     @supports not selector(::-webkit-scrollbar) { .pop, .jobs-list { scrollbar-width: thin; } }
-    .pop.up { animation-name: pop-up; }
     @keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
     @keyframes pop-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
     .pop-title { padding: 6px 10px 4px; font-size: 12px; color: var(--sys-on-surface-variant, #9aa0a6); }
