@@ -73,7 +73,7 @@ def _request(**overrides) -> VideoGenerationRequest:
         ("OMNI_MODEL_ID", OMNI),
         ("DEFAULT_VEO_MODEL_NAME", OMNI),
         ("CHARACTER_CONSISTENCY_VEO_MODEL", OMNI),
-        ("LYRIA_DEFAULT_MODEL", "3-pro-preview"),
+        ("LYRIA_DEFAULT_MODEL", ""),
         ("LYRIA_MODEL_VERSION", "lyria-002"),
         ("VTO_MODEL_ID", "virtual-try-on-001"),
         ("SHOW_VEO_MODELS", False),
@@ -88,14 +88,17 @@ def test_lyria_default_is_a_registered_model() -> None:
     from state.lyria_state import PageState
 
     defaults = {f.name: f.default for f in dataclasses.fields(PageState)}
-    assert defaults["selected_model_id"] == "3-pro-preview"
+    # The newest cost-effective Lyria model (audit M1), not the premium Pro.
+    assert defaults["selected_model_id"] == "3-clip-preview"
     assert get_lyria_model_config(defaults["selected_model_id"]) is not None
 
 
-def test_default_video_model_is_omni_and_veo_names_switch_back() -> None:
+def test_default_video_model_is_omni_and_veo_names_switch_back(monkeypatch) -> None:
     assert vsm.DEFAULT_STUDIO_MODEL_ID == OMNI
     veo = VEO_MODELS[0]
+    monkeypatch.setenv("DEFAULT_VEO_MODEL_NAME", veo.model_name)
     assert vsm._default_video_model_id(veo.model_name) == veo.version_id
+    monkeypatch.setenv("DEFAULT_VEO_MODEL_NAME", "not-a-model")
     assert vsm._default_video_model_id("not-a-model") == OMNI
 
 
@@ -120,7 +123,8 @@ def test_pickers_hide_veo_by_default(monkeypatch) -> None:
 
 def test_pickers_list_veo_with_show_veo_models(monkeypatch) -> None:
     monkeypatch.setattr(vsm, "veo_models_shown", lambda: True)
-    assert vsm.studio_model_ids() == [OMNI] + [m.version_id for m in VEO_MODELS]
+    # The default first, then strongest to lightest (audit M1).
+    assert vsm.studio_model_ids() == [OMNI, "3.1", "3.1-fast", "3.1-lite"]
 
 
 def test_extend_dialog_lists_models_that_can_extend(monkeypatch) -> None:
@@ -129,8 +133,7 @@ def test_extend_dialog_lists_models_that_can_extend(monkeypatch) -> None:
     monkeypatch.setattr(vsm, "veo_models_shown", lambda: False)
     assert extension_model_ids() == [OMNI]
     monkeypatch.setattr(vsm, "veo_models_shown", lambda: True)
-    expected = [OMNI] + [m.version_id for m in VEO_MODELS if m.supports_video_extension]
-    assert extension_model_ids() == expected
+    assert extension_model_ids() == [OMNI, "3.1", "3.1-fast", "3.1-lite"]
 
 
 # --- Veo-shaped requests on Omni --------------------------------------------

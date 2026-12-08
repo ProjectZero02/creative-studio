@@ -303,7 +303,10 @@ def blueprint_cost(
             sum(parts[:k]) for parts in takes_parts for k in range(1, len(parts))
         )
         video += reread * per_second * spec.input / 1e6
-    image = pricing.image_cost(cfg.GEMINI_IMAGE_GEN_MODEL, "1k", fetch=False) or 0.0
+    from config.model_rank import default_value
+
+    image_model = default_value("image", cfg.GEMINI_IMAGE_GEN_MODEL)
+    image = pricing.image_cost(image_model, "1k", fetch=False) or 0.0
     voice = 0.0
     if narrated_seconds > 0:
         words = narrated_seconds * NARRATOR_WPS

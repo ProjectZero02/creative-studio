@@ -238,6 +238,7 @@ def _store(item: dict) -> None:
                 doc = event(**item, fetch=not _exiting.is_set())
             _db().collection(COLLECTION).document(doc["event_id"]).set(doc)
             _stats["stored"] += 1
+            _note_used(item)
             return
         except Exception:
             if attempt + 1 < WRITE_ATTEMPTS and not _exiting.is_set():
@@ -255,6 +256,29 @@ def _store(item: dict) -> None:
                     item.get("event_id"),
                     exc_info=True,
                 )
+
+
+_used_seen: set[tuple[str, str]] = set()
+
+
+def _note_used(item: dict) -> None:
+    """A person's first good generation with a model hides its NEW badge for
+    them (audit M3). Once per person and model per process; never raises."""
+    owner, model = item.get("owner") or "", item.get("model") or ""
+    if item.get("status") != "success" or "@" not in owner or not model:
+        return
+    try:
+        from config.pricing import model_key
+
+        pair = (owner, model_key(model))
+        if pair in _used_seen:
+            return
+        _used_seen.add(pair)
+        from common.user_store import get_user_store
+
+        get_user_store().mark_model_used(owner, pair[1])
+    except Exception:  # pylint: disable=broad-except
+        logger.debug("usage: could not note a used model", exc_info=True)
 
 
 def _run_writer() -> None:

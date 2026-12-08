@@ -40,7 +40,10 @@ def generate_virtual_models(prompt: str, num_images: int) -> list[str]:
         A list of GCS URIs for the generated images.
 
     """
+    from config.model_rank import default_value
+
     cfg = Default()
+    model = default_value("image", cfg.GEMINI_IMAGE_GEN_MODEL)  # config/model_rank.py
     generated_uris: list[str] = []
     for _ in range(num_images):
         gcs_uris, *_ = gemini.generate_image_from_prompt_and_images(
@@ -49,7 +52,7 @@ def generate_virtual_models(prompt: str, num_images: int) -> list[str]:
             aspect_ratio="1:1",
             gcs_folder=cfg.IMAGEN_GENERATED_SUBFOLDER,
             file_prefix="virtual_model",
-            model_name=cfg.GEMINI_IMAGE_GEN_MODEL,
+            model_name=model,
         )
         generated_uris.extend(gcs_uris)
     return generated_uris

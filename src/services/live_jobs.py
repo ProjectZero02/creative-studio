@@ -443,10 +443,24 @@ def _image_refs(job: LiveJob) -> list[str]:
     return refs
 
 
+# Modes that change an existing clip, so they need an input video.
+_NEEDS_VIDEO = ("edit", "extend", "upscale")
+
+
 def _video_mode(job: LiveJob, settings: dict[str, str]) -> str:
-    """The studio mode; a text job with a picture becomes image-to-video."""
+    """The studio mode; a text job with a picture becomes image-to-video.
+
+    So does a job left on a mode that needs a base video (a saved "edit")
+    when it brings a picture and no video: Animate on a picture must make a
+    video from it, not fail asking for a clip to edit.
+    """
     mode = settings.get("mode") or "t2v"
-    if mode == "t2v" and (job_inputs(job, "first_frame") or job.source_uri):
+    picture = job_inputs(job, "first_frame") or (
+        job.source_uri and _mime(job.source_uri).startswith("image/")
+    )
+    if mode == "t2v" and picture:
+        return "i2v"
+    if mode in _NEEDS_VIDEO and picture and not job_inputs(job, "video"):
         return "i2v"
     return mode
 
@@ -647,7 +661,8 @@ def _real_image(job: LiveJob) -> RunResult:
     from common.metadata import MediaItem, add_media_item_to_firestore
     from common.utils import create_display_url
     from config.gemini_image_models import get_gemini_image_model_config
-    from models.gemini import generate_image_from_prompt_and_images
+    from common.error_handling import GenerationError
+    from models.gemini import generate_image_from_prompt_and_images, no_image_reason
 
     settings = job_settings(job)
     job.progress(0)
@@ -682,7 +697,9 @@ def _real_image(job: LiveJob) -> RunResult:
         )
     )
     if not gcs_uris:
-        raise RuntimeError("The model returned no image. Try rewording the prompt.")
+        raise GenerationError(
+            no_image_reason() or "The model returned no image. Try rewording the prompt."
+        )
     if count and len(gcs_uris) > count:
         gcs_uris, captions = gcs_uris[-count:], list(captions)[-count:]
     job.progress(3)

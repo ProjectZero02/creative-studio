@@ -2,7 +2,7 @@ import mesop as me
 from dataclasses import field
 from typing import Optional
 
-from config.default import Default
+from config.lyria_models import DEFAULT_MUSIC_VERSION_ID
 
 @me.stateclass
 class AudioMetricsState:
@@ -34,7 +34,8 @@ class PageState:
     music_display_urls: list[str] = field(default_factory=list)
     selected_track_index: int = 0
 
-    selected_model_id: str = Default().LYRIA_DEFAULT_MODEL
+    # The newest cost-effective Lyria model, or LYRIA_DEFAULT_MODEL when set.
+    selected_model_id: str = DEFAULT_MUSIC_VERSION_ID
     sample_count: int = 1
     
     lyrics_input: str = ""

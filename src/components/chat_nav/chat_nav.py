@@ -58,7 +58,8 @@ _STRINGS = {
     "move": ("chatnav.move", "Move to project"),
     "no_project": ("chatnav.no_project", "Remove from project"),
     "delete": ("chatnav.delete", "Delete"),
-    "confirm_delete": ("chatnav.confirm_delete", "Click again to delete"),
+    "deleted": ("chatnav.deleted", "Chat deleted"),
+    "undo": ("chatnav.undo", "Undo"),
     "confirm_delete_project": ("chatnav.confirm_delete_project", "Delete? Chats stay"),
 }
 

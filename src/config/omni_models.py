@@ -35,12 +35,20 @@ class OmniModelConfig:
     max_reference_images: int = 3
     # Rough wall-clock time for one generation, shown as a hint while it runs.
     typical_generation_seconds: int = 90
+    # Ranking (services/studio_options.model_choices): the default is the
+    # newest "standard" model with a known price. `released` is the date the
+    # model became available to this app (ISO date); `tier` is "budget",
+    # "standard" or "premium" within its `family`.
+    released: str = ""
+    tier: str = "standard"
+    family: str = "omni"
 
 
 # Single source of truth for all Omni model configurations.
 OMNI_MODELS: list[OmniModelConfig] = [
     OmniModelConfig(
         version_id="gemini-omni-1.2-flash",
+        released="2026-11-05",
         model_name="gemini-omni-1.2-flash",
         display_name="Gemini Omni 1.2 Flash",
         supported_modes=[
@@ -63,6 +71,7 @@ OMNI_MODELS: list[OmniModelConfig] = [
     ),
     OmniModelConfig(
         version_id="gemini-omni-1.1-flash-preview",
+        released="2026-08-27",
         model_name="gemini-omni-1.1-flash-preview",
         display_name="Gemini Omni 1.1 Flash (Preview)",
         supported_modes=["t2v", "i2v", "first_last", "ref2v", "edit"],
@@ -76,6 +85,7 @@ OMNI_MODELS: list[OmniModelConfig] = [
     ),
     OmniModelConfig(
         version_id="gemini-omni-flash-preview",
+        released="2026-07-08",
         model_name="gemini-omni-flash-preview",
         display_name="Gemini Omni Flash (Preview)",
         supported_modes=["t2v", "i2v", "ref2v", "edit"],

@@ -73,7 +73,9 @@ def test_video_studio_lists_omni_first_and_defaults_to_it() -> None:
     vsm_shown = vsm.veo_models_shown
     try:
         vsm.veo_models_shown = lambda: True
-        assert studio_model_ids()[1:] == [m.version_id for m in VEO_MODELS]
+        # Strongest first, then newest (config/model_rank.py, audit M1).
+        assert studio_model_ids()[1:] == ["3.1", "3.1-fast", "3.1-lite"]
+        assert set(studio_model_ids()[1:]) == {m.version_id for m in VEO_MODELS}
     finally:
         vsm.veo_models_shown = vsm_shown
     defaults = {f.name: f.default for f in dataclasses.fields(PageState)}
