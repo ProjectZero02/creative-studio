@@ -16,7 +16,6 @@
 
 import copy
 import datetime
-import json
 from collections.abc import Callable
 import time
 import uuid
@@ -48,6 +47,7 @@ from components.interior_design.storyboard_video_tile import storyboard_video_ti
 from components.library.events import LibrarySelectionChangeEvent
 from components.page_scaffold import page_frame, page_scaffold
 from components.snackbar import snackbar
+from components.demo_gate import refused as demo_refused
 from config.default import Default as cfg
 from config.video_studio_models import engine_name
 from models.gemini import (
@@ -59,12 +59,6 @@ from models.workflow_video import generate_workflow_image_to_video
 from state.interior_design_v2_state import PageState
 from state.state import AppState
 
-with open("config/about_content.json", "r") as f:
-    about_content = json.load(f)
-    INTERIOR_DESIGN_INFO = next(
-        (s for s in about_content["sections"] if s.get("id") == "interior_design"),
-        None,
-    )
 
 
 def on_load(e: me.LoadEvent):
@@ -144,13 +138,13 @@ STEPS = ["Upload floor plan", "3D view and rooms", "Style the rooms", "Video tou
     stylesheets=DEMO_STYLESHEETS,
 )
 def interior_design_page():
+    if demo_refused("interior_design_v2"):
+        return
     with page_scaffold(page_name="interior_design_v2"):  # pylint: disable=E1129:not-context-manager
         with page_frame():  # pylint: disable=E1129:not-context-manager
             header(
                 "Interiors",
                 "chair",
-                show_info_button=True,
-                on_info_click=open_info_dialog,
                 description=(
                     "Turn a floor plan into a 3D view, restyle each room and "
                     "make a video tour."
@@ -167,24 +161,6 @@ def page_content():
         item_detail_dialog(on_close=on_close_detail_dialog)
 
     snackbar(is_visible=state.show_snackbar, label=state.snackbar_message)
-
-    if state.info_dialog_open:
-        with dialog(is_open=state.info_dialog_open):  # pylint: disable=not-context-manager
-            if INTERIOR_DESIGN_INFO:
-                me.text(f"About {INTERIOR_DESIGN_INFO["title"]}", type="headline-6")
-                me.markdown(INTERIOR_DESIGN_INFO["description"])
-            else:
-                me.text("About Interior Design", type="headline-6")
-                me.markdown("Information for this page has not been configured yet.")
-            
-            me.divider()
-            me.text("Current Settings", type="headline-6")
-            me.text(f"Image Model: {cfg.INTERIOR_DESIGN_IMAGE_MODEL}")
-            me.text(f"Video Model: {cfg.INTERIOR_DESIGN_VIDEO_MODEL}")
-            me.text(f"Video Duration: {cfg.INTERIOR_DESIGN_VIDEO_DURATION} seconds")
-            
-            with me.box(style=me.Style(margin=me.Margin(top=16))):
-                me.button("Close", on_click=close_info_dialog, type="flat")
 
     with me.box(classes="gm-studio gm-demo"):
         demo_steps(steps=STEPS, current=_interior_step(state))
@@ -874,17 +850,3 @@ def on_regenerate_video_click(e: me.ClickEvent):
     yield from on_generate_video_click(e)
 
 
-def open_info_dialog(e: me.ClickEvent):
-    """Open the info dialog."""
-    print("DEBUG: open_info_dialog called")
-    state = me.state(PageState)
-    state.info_dialog_open = True
-    yield
-
-
-@track_click(element_id="interior_design_close_info_dialog_button")
-def close_info_dialog(e: me.ClickEvent):
-    """Close the info dialog."""
-    state = me.state(PageState)
-    state.info_dialog_open = False
-    yield

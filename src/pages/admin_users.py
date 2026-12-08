@@ -29,6 +29,7 @@ from contextlib import nullcontext
 import mesop as me
 from flask import request
 
+from common import verify_link
 from common.i18n import format_date, plural, t
 from common.identity import (
     INTERNAL_VERIFIED_EMAIL_ENVIRON,
@@ -43,13 +44,16 @@ from common.user_store import (
     get_user_store,
     normalize_email,
     public_user,
+    super_admin_email,
 )
 from common.verified_identity import AUTH_MODE_SESSION, auth_mode
+from components.copy_button.copy_button import copy_button
 from components.dialog import dialog, dialog_actions
 from components.header import header
 from components.page_scaffold import page_frame, page_scaffold
 
 ADMIN_ONLY = "Only admins can manage users."
+OTHER_ADMIN = "Only the owner can change another admin."
 
 
 def current_admin_email(environ: dict | None = None) -> str | None:
@@ -78,6 +82,8 @@ class AdminUsersState:
     reset_email: str = ""
     reset_password: str = ""
     reset_error: str = ""
+    link: str = ""  # a confirmation link for the admin to send (A2)
+    link_for: str = ""
 
 
 def _load_users(state: AdminUsersState) -> None:
@@ -101,6 +107,35 @@ def _guard(state: AdminUsersState) -> str | None:
         state.add_open = False
         state.reset_open = False
     return admin
+
+
+def _locked(target: str, admin: str, record: dict | None = None) -> bool:
+    """True when `admin` may not change `target`'s role, status or password:
+    the target is another admin and the caller is not the owner."""
+    target = normalize_email(target)
+    if not target or target == admin or admin == super_admin_email():
+        return False
+    if record is None:
+        record = get_user_store().get(target)
+    return bool(record) and record.get("role") == ROLE_ADMIN
+
+
+def _base_url() -> str:
+    """This site's address as the browser sees it (Cloud Run sits behind a
+    proxy, so prefer the forwarded scheme and host)."""
+    try:
+        headers = request.headers
+        proto = (headers.get("X-Forwarded-Proto") or request.scheme or "https")
+        host = headers.get("X-Forwarded-Host") or request.host or ""
+    except (AttributeError, RuntimeError):  # no request (tests)
+        return ""
+    proto, host = proto.split(",")[0].strip(), host.split(",")[0].strip()
+    return f"{proto}://{host}" if host else ""
+
+
+def _show_link(state: AdminUsersState, email: str) -> None:
+    state.link = verify_link.link(_base_url(), email)
+    state.link_for = email
 
 
 def _would_remove_last_admin(email: str, *, new_role=None, new_active=None) -> bool:
@@ -198,6 +233,7 @@ def submit_add(e: me.ClickEvent):  # pylint: disable=unused-argument
             if state.add_role in (ROLE_ADMIN, ROLE_USER)
             else ROLE_USER,
             password=state.add_password,
+            verified=False,
         )
     except UserStoreError as exc:
         state.add_error = str(exc)
@@ -210,7 +246,25 @@ def submit_add(e: me.ClickEvent):  # pylint: disable=unused-argument
         "(shown once; share it privately)."
     )
     state.add_password = ""
+    _show_link(state, record["email"])
     _load_users(state)
+    yield
+
+
+def open_link(e: me.ClickEvent):
+    """A fresh confirmation link for a Pending user, to copy and send."""
+    state = me.state(AdminUsersState)
+    if _guard(state) is None:
+        yield
+        return
+    record = get_user_store().get(e.key)
+    if record is None or record.get("verified") is not False:
+        state.link = ""
+        state.error = "This account is already confirmed."
+        yield
+        return
+    state.error = ""
+    _show_link(state, record["email"])
     yield
 
 
@@ -225,7 +279,9 @@ def on_role_change(e: me.SelectSelectionChangeEvent):
     if role is None:
         yield
         return
-    if email == admin and role != ROLE_ADMIN:
+    if _locked(email, admin):
+        state.error = OTHER_ADMIN
+    elif email == admin and role != ROLE_ADMIN:
         state.error = "You can't remove your own admin role."
     elif _would_remove_last_admin(email, new_role=role):
         state.error = "Keep at least one active admin."
@@ -256,7 +312,9 @@ def toggle_active(e: me.ClickEvent):
         yield
         return
     new_active = not record.get("active")
-    if email == admin and not new_active:
+    if _locked(email, admin, record):
+        state.error = OTHER_ADMIN
+    elif email == admin and not new_active:
         state.error = "You can't disable your own account."
     elif _would_remove_last_admin(email, new_active=new_active):
         state.error = "Keep at least one active admin."
@@ -271,7 +329,12 @@ def toggle_active(e: me.ClickEvent):
 
 def open_reset(e: me.ClickEvent):
     state = me.state(AdminUsersState)
-    if _guard(state) is None:
+    admin = _guard(state)
+    if admin is None:
+        yield
+        return
+    if _locked(e.key, admin):
+        state.error = OTHER_ADMIN
         yield
         return
     state.reset_email = normalize_email(e.key)
@@ -294,7 +357,13 @@ def on_reset_password(e: me.InputBlurEvent):
 
 def submit_reset(e: me.ClickEvent):  # pylint: disable=unused-argument
     state = me.state(AdminUsersState)
-    if _guard(state) is None:
+    admin = _guard(state)
+    if admin is None:
+        yield
+        return
+    if _locked(state.reset_email, admin):  # the state round-trips the browser
+        state.reset_open = False
+        state.error = OTHER_ADMIN
         yield
         return
     problem = password_problem(state.reset_password)
@@ -324,6 +393,13 @@ def dismiss_notice(e: me.ClickEvent):  # pylint: disable=unused-argument
     state = me.state(AdminUsersState)
     state.notice = ""
     state.error = ""
+    yield
+
+
+def dismiss_link(e: me.ClickEvent):  # pylint: disable=unused-argument
+    state = me.state(AdminUsersState)
+    state.link = ""
+    state.link_for = ""
     yield
 
 
@@ -357,9 +433,14 @@ def _cell_text(text: str, *, muted: bool = False, strong: bool = False):
     )
 
 
-def _status_pill(active: bool):
+def _status_pill(active: bool, verified: bool = True):
+    pending = active and not verified
     me.text(
-        t("admin.active") if active else t("admin.disabled"),
+        t("admin.pending")
+        if pending
+        else t("admin.active")
+        if active
+        else t("admin.disabled"),
         style=me.Style(
             display="inline-block",
             padding=me.Padding.symmetric(vertical=2, horizontal=10),
@@ -367,10 +448,12 @@ def _status_pill(active: bool):
             font_size=12,
             font_weight=600,
             background=me.theme_var(
-                "tertiary-container" if active else "surface-container-highest",
+                "tertiary-container"
+                if active and not pending
+                else "surface-container-highest",
             ),
             color=me.theme_var(
-                "on-tertiary-container" if active else "on-surface-variant",
+                "on-tertiary-container" if active and not pending else "on-surface-variant",
             ),
         ),
     )
@@ -379,6 +462,7 @@ def _status_pill(active: bool):
 def _row(user: dict, me_email: str):
     email = user["email"]
     is_self = email == me_email
+    locked = _locked(email, me_email, user)
     with me.box(
         style=me.Style(
             display="grid",
@@ -404,27 +488,30 @@ def _row(user: dict, me_email: str):
                 me.SelectOption(label=t("admin.role_user"), value=ROLE_USER),
             ],
             value=user.get("role", ROLE_USER),
-            disabled=is_self,
+            disabled=is_self or locked,
             on_selection_change=on_role_change,
             style=me.Style(width=120, margin=me.Margin(top=4)),
         )
         with me.box():
-            _status_pill(bool(user.get("active")))
+            _status_pill(bool(user.get("active")), user.get("verified", True) is not False)
         _cell_text(_fmt(user.get("created_at", "")), muted=True)
         _cell_text(_fmt(user.get("last_login", "")), muted=True)
         with me.box(style=me.Style(display="flex", gap=4, flex_wrap="wrap")):
+            if user.get("verified", True) is False:
+                me.button(t("admin.copy_link"), key=email, on_click=open_link, type="stroked")
             me.button(
                 t("admin.reset_password"),
                 key=email,
                 on_click=open_reset,
                 type="stroked",
+                disabled=locked,
             )
             me.button(
                 t("admin.disable") if user.get("active") else t("admin.enable"),
                 key=email,
                 on_click=toggle_active,
                 type="flat" if not user.get("active") else "stroked",
-                disabled=is_self,
+                disabled=is_self or locked,
             )
 
 
@@ -479,6 +566,38 @@ def _banner(text: str, *, error: bool):
     ):
         me.text(text, style=me.Style(font_size=14, word_wrap="break-word"))
         me.button(t("admin.dismiss"), on_click=dismiss_notice, type="flat")
+
+
+def _link_box(state: AdminUsersState):
+    """The confirmation link to send, with a copy button (no mail is sent)."""
+    with me.box(
+        style=me.Style(
+            display="flex",
+            flex_direction="column",
+            gap=8,
+            padding=me.Padding.symmetric(vertical=12, horizontal=16),
+            border_radius=12,
+            margin=me.Margin(bottom=16),
+            background=me.theme_var("surface-container"),
+        ),
+    ):
+        me.text(
+            f"Send this link to {state.link_for}. It confirms their email and works for 24 hours.",
+            style=me.Style(font_size=14, font_weight=600),
+        )
+        with me.box(style=me.Style(display="flex", gap=8, align_items="center")):
+            me.text(
+                state.link,
+                style=me.Style(
+                    flex_grow=1,
+                    font_size=13,
+                    font_family="monospace",
+                    overflow_wrap="anywhere",
+                    color=me.theme_var("on-surface-variant"),
+                ),
+            )
+            copy_button(text_to_copy=state.link, key="verify-link-copy")
+            me.button(t("admin.dismiss"), on_click=dismiss_link, type="flat")
 
 
 def _add_dialog(state: AdminUsersState):
@@ -586,6 +705,8 @@ def admin_users_content(embedded: bool = False):
             _banner(state.error, error=True)
         elif state.notice:
             _banner(state.notice, error=False)
+        if state.link:
+            _link_box(state)
 
         users = _users(state)
         query = state.search.strip().lower()

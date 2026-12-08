@@ -61,10 +61,10 @@ def test_turn_off_again(settings_file):
 
 
 def test_setting_keeps_other_settings(settings_file):
-    app_settings.set_value("show_demos", True)
+    app_settings.set_value("demo_users", ["admin@example.test"])
     test_mode.set_for("admin@example.test", True)
     app_settings.clear_cache()
-    assert app_settings.get("show_demos") is True
+    assert app_settings.get("demo_users") == ["admin@example.test"]
     assert app_settings.get("test_mode_users") == ["admin@example.test"]
 
 

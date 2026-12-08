@@ -29,6 +29,7 @@ from config.default import ABOUT_PAGE_CONTENT
 from components.dialog import dialog
 from components.library.events import LibrarySelectionChangeEvent
 from components.library.library_chooser_button import library_chooser_button
+from components.demo_gate import refused as demo_refused
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,8 @@ logger = logging.getLogger(__name__)
     title="Character Consistency - Creative Studio",
 )
 def page():
+    if demo_refused("character_consistency"):
+        return
     with page_scaffold(page_name="character_consistency"):
         character_consistency_page_content()
 
@@ -64,7 +67,7 @@ class PageState:
     info_dialog_open: bool = False
 
 
-with open("config/about_content.json", "r") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     CHARACTER_CONSISTENCY_INFO = next(
         (s for s in about_content["sections"] if s.get("id") == "character_consistency"), None

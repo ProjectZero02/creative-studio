@@ -184,7 +184,8 @@ def page():
 
             tabs = [
                 Tab(key="details", label="Config Details", icon="list_alt"),
-                Tab(key="templates", label="Prompt Templates", icon="pattern"),
+                # Prompt Templates is hidden (audit A5): only the unlisted
+                # /banana-studio page used them. The data stays in Firestore.
                 Tab(key="models", label="Model list", icon="model_training"),
             ]
             _tab_group(
@@ -195,8 +196,6 @@ def page():
 
             if state.active_tab == "details":
                 _render_config_details_tab(app_state=app_state)
-            elif state.active_tab == "templates":
-                _render_prompt_templates_list(app_state=app_state)
             elif state.active_tab == "models":
                 _render_models_tab()
 

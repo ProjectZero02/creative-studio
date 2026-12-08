@@ -160,6 +160,7 @@ _STRINGS = {
     "thinking": ("home.chat.thinking", "Thinking"),
     "making": ("home.chat.making", "Making…"),
     "ready": ("home.chat.ready", "Ready"),
+    "sample": ("home.chat.sample", "Test Mode: sample result"),
     "failed": ("home.chat.failed", "Failed"),
     "download": ("home.chat.download", "Download"),
     "edit": ("home.chat.edit", "Edit"),

@@ -17,11 +17,10 @@ One Firestore document (``app_settings/global``) when deployed, a JSON file
 under ``.local/`` in demo mode. Reads are cached for a short time so the side
 menu does not hit Firestore on every page.
 
-It holds ``show_demos`` (Fashion, Interiors, Product 360 and Brand kit in the
-side menu), off by default; the demo pages still open from their links when
-it is off. And ``test_mode_users``: the admins who have Test Mode on (see
-common/test_mode.py), read with :func:`read_fresh` so it never waits out
-the cache.
+It holds ``demo_users``: the admins who turned the industry demos on for
+their own side menu (see common/demos.py). And ``test_mode_users``: the
+admins who have Test Mode on (see common/test_mode.py), read with
+:func:`read_fresh` so it never waits out the cache.
 """
 
 from __future__ import annotations
@@ -34,7 +33,7 @@ import time
 
 logger = logging.getLogger(__name__)
 
-DEFAULTS: dict = {"show_demos": False, "test_mode_users": []}
+DEFAULTS: dict = {"demo_users": [], "test_mode_users": []}
 # Saved switches older than this version are dropped once, so a demo switch
 # left on while testing goes back to off (owner, 2026-11-23). Bump it to reset
 # every saved setting again.

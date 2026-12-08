@@ -162,7 +162,7 @@ NUM_IMAGES_PROMPTS = {
     4: "Give me 4 options.",
 }
 
-with open("config/about_content.json") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     NANO_BANANA_INFO = next(
         (

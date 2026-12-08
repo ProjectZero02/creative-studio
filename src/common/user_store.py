@@ -33,6 +33,7 @@ import datetime
 import json
 import logging
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -48,6 +49,12 @@ ROLES = (ROLE_ADMIN, ROLE_USER)
 USERS_COLLECTION = "studio_users"
 DEFAULT_FILE_PATH = os.path.join(".local", "users.json")
 
+# name@domain.tld: a dotted domain and a letters-only TLD (so "x@a" is refused).
+_EMAIL_RE = re.compile(
+    r"^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$",
+)
+
 
 class UserStoreError(Exception):
     """A user can't be created or changed (shown to the admin as-is)."""
@@ -55,6 +62,19 @@ class UserStoreError(Exception):
 
 def normalize_email(email: str | None) -> str:
     return (email or "").strip().lower()
+
+
+def valid_email(email: str | None) -> bool:
+    """True for a real-looking address (already normalised or not)."""
+    key = normalize_email(email)
+    local = key.split("@", 1)[0]
+    return len(key) <= 254 and len(local) <= 64 and bool(_EMAIL_RE.match(key))
+
+
+def super_admin_email() -> str:
+    """The owner account (``SUPER_ADMIN_EMAIL``): the one admin who may change
+    other admins. Empty when unset."""
+    return normalize_email(os.environ.get("SUPER_ADMIN_EMAIL"))
 
 
 def _now() -> str:
@@ -68,6 +88,8 @@ def public_user(record: dict) -> dict:
         "name": record.get("name", ""),
         "role": record.get("role", ROLE_USER),
         "active": bool(record.get("active", False)),
+        # Accounts made before email confirmation existed count as confirmed.
+        "verified": record.get("verified", True) is not False,
         "created_at": record.get("created_at") or "",
         "last_login": record.get("last_login") or "",
     }
@@ -105,9 +127,19 @@ class UserStore:
         )
 
     # --- writes -------------------------------------------------------- #
-    def create(self, *, email: str, name: str, role: str, password: str) -> dict:
+    def create(
+        self,
+        *,
+        email: str,
+        name: str,
+        role: str,
+        password: str,
+        verified: bool = True,
+    ) -> dict:
+        """Add a user. `verified=False` means they must open a confirmation
+        link (common.verify_link) before they can sign in."""
         key = normalize_email(email)
-        if not key or "@" not in key or len(key) > 254:
+        if not valid_email(key):
             raise UserStoreError("Enter a valid email.")
         if role not in ROLES:
             raise UserStoreError("Pick a role.")
@@ -118,6 +150,7 @@ class UserStore:
             "name": (name or "").strip()[:120] or key.split("@", 1)[0],
             "role": role,
             "active": True,
+            "verified": verified,
             "password_hash": hash_password(password),
             "created_at": _now(),
             "last_login": None,
@@ -130,7 +163,7 @@ class UserStore:
         record = self._get(key)
         if record is None:
             raise UserStoreError("No such user.")
-        allowed = {"name", "role", "active", "password_hash", "last_login", "used_models"}
+        allowed = {"name", "role", "active", "verified", "password_hash", "last_login", "used_models"}
         unknown = set(fields) - allowed
         if unknown:
             raise UserStoreError(f"Can't change {', '.join(sorted(unknown))}.")
