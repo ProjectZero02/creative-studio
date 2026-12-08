@@ -1088,13 +1088,19 @@ class GmHomeChat extends LitElement {
     if (this._menu && this._menu.id === id) { this._menu = null; return; }
     const r = e.currentTarget.getBoundingClientRect();
     // Always below the button (never flipped above), as tall as the room
-    // left allows; the list scrolls inside itself.
-    const max = Math.max(160, Math.floor(window.innerHeight - r.bottom - 6 - 8));
+    // left allows; the list scrolls inside itself. Near the bottom it keeps a
+    // usable height (never taller than the window) and slides up over the
+    // button once rendered, so no option is left off screen.
+    const max = Math.min(window.innerHeight - 16, Math.max(160, Math.floor(window.innerHeight - r.bottom - 6 - 8)));
     const w = Math.max(opts.width || 220, r.width);
     const x = Math.min(Math.max(8, opts.alignEnd ? r.right - w : r.left), window.innerWidth - w - 8);
     this._menu = { id, items, x, w, y: r.bottom + 6, max, title: opts.title || '' };
     this.updateComplete.then(() => {
       const pop = this.renderRoot.querySelector('.pop');
+      const over = pop ? pop.getBoundingClientRect().bottom - (window.innerHeight - 8) : 0;
+      if (over > 0 && this._menu && this._menu.id === id) {
+        this._menu = { ...this._menu, y: Math.max(8, this._menu.y - over) };
+      }
       this._showItem(pop, pop?.querySelector('[aria-checked="true"]') || pop?.querySelector('button'));
     });
   }
