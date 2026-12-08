@@ -119,6 +119,19 @@ AR_TEXT: dict[str, str] = {
     "No price for": "بلا سعر",
     "Price changed in the catalog": "تغيّر السعر في الكتالوج",
     "Not in the catalog (list price used)": "غير موجود في الكتالوج (يُستخدم السعر المعلن)",
+    "All time": "كل الأوقات",
+    "Custom": "مخصّص",
+    "Dates": "التواريخ",
+    "Pick one or more people.": "اختر شخصًا واحدًا أو أكثر.",
+    "Estimated cost per week": "التكلفة التقديرية لكل أسبوع",
+    "Estimated cost per month": "التكلفة التقديرية لكل شهر",
+    "Home chat": "محادثة الرئيسية",
+    "Live": "مباشر",
+    "Film": "الفيلم",
+    "Model list check": "فحص قائمة النماذج",
+    "Google list prices for what each call made. Not a bill: free tiers, discounts and credits are not taken off.": (
+        "أسعار Google المعلنة لما أنتجه كل طلب. ليست فاتورة: لا تُخصم الحصص المجانية والخصومات والأرصدة."
+    ),
     # Users (pages/admin_users.py)
     "Add people, set their role and reset passwords. Only admins see this page.": (
         "أضف الأشخاص وحدّد أدوارهم وأعد تعيين كلمات المرور. هذه الصفحة للمشرفين فقط."
@@ -305,4 +318,5 @@ PATTERNS: list[tuple[str, str]] = [
     (r"^Model list checked on (.+)\. It is checked once a day\.$", "فُحصت قائمة النماذج في {0}. تُفحص مرة واحدة يوميًا."),
     (r"^Last check failed: ([\s\S]*)$", "فشل آخر فحص: {0}"),
     (r"^(\S+) will be looked up and priced, then offered\.$", "سيُبحث عن {0} ويُسعَّر، ثم يُتاح."),
+    (r"^Week of (.+)$", "أسبوع {0}"),
 ]
