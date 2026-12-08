@@ -14,6 +14,7 @@
 """Gemini methods."""
 
 import json
+import threading
 import time
 import uuid
 from typing import Any
@@ -118,7 +119,10 @@ def generate_image_from_prompt_and_images(
     """Generates images from a prompt and a list of images."""
     start_time = time.time()
     if not model_name:
-        model_name = cfg.GEMINI_IMAGE_GEN_MODEL
+        from config.model_rank import default_value
+
+        # The newest cost-effective image model (or the pinned one).
+        model_name = default_value("image", cfg.GEMINI_IMAGE_GEN_MODEL)
 
     parts = [types.Part.from_text(text=prompt)]
     for image_uri in images:
@@ -163,6 +167,15 @@ def generate_image_from_prompt_and_images(
     for i, img in enumerate(images):
         analytics_logger.info(f"  Image {i}: {img}")
 
+    from config.gemini_image_models import NO_SEARCH_RATIOS
+
+    if aspect_ratio in NO_SEARCH_RATIOS and (use_search or use_image_search):
+        # Search grounding can use up the tokens before the image is drawn on
+        # the thinnest shapes (audit M4 probe), so it is off for them.
+        analytics_logger.info(f"Search off for the {aspect_ratio} shape")
+        use_search = use_image_search = False
+
+    _last_call.reason = ""
     image_config_args = {"aspect_ratio": aspect_ratio}
     if image_size:
         image_config_args["image_size"] = image_size
@@ -290,7 +303,50 @@ def generate_image_from_prompt_and_images(
                     current_thought_buffer = ""  # Reset buffer
     else:
         analytics_logger.warning("generate_image_from_prompt_and_images: no images")
+    if not gcs_uris:
+        candidate = (response.candidates or [None])[0]
+        feedback = getattr(response, "prompt_feedback", None)
+        _last_call.reason = no_image_message(
+            str(getattr(candidate, "finish_reason", "") or ""),
+            current_text_buffer,
+            str(getattr(feedback, "block_reason", "") or ""),
+        )
+        analytics_logger.warning(f"No image: {_last_call.reason}")
     return gcs_uris, execution_time, captions, grounding_info, all_thoughts
+
+
+# Why the last image call on this thread returned no image ("" when it did).
+# Read with no_image_reason() right after the call; the return value is kept
+# as it is for the many callers.
+_last_call = threading.local()
+
+_NO_IMAGE_REASONS = (
+    ("MAX_TOKENS", "The model ran out of room before drawing the image. Try a shorter prompt or another shape."),
+    ("SAFETY", "The model declined this prompt for safety reasons. Try rewording it."),
+    ("PROHIBITED", "The model declined this prompt for safety reasons. Try rewording it."),
+    ("BLOCKLIST", "The model declined this prompt for safety reasons. Try rewording it."),
+    ("RECITATION", "The model stopped to avoid copying existing work. Try rewording the prompt."),
+)
+
+
+def no_image_message(finish_reason: str, text: str = "", block_reason: str = "") -> str:
+    """A plain sentence on why no image came back, with what the model said."""
+    reason = (block_reason or finish_reason or "").rsplit(".", 1)[-1].upper()
+    message = next(
+        (m for key, m in _NO_IMAGE_REASONS if key in reason),
+        "The model returned no image. Try rewording the prompt.",
+    )
+    if reason and reason not in ("STOP", "FINISH_REASON_UNSPECIFIED") and message.startswith("The model returned"):
+        message = f"The model returned no image ({reason.lower()}). Try rewording the prompt."
+    said = " ".join((text or "").split())
+    if said:
+        message += f' The model said: "{said[:200]}{'…' if len(said) > 200 else ''}"'
+    return message
+
+
+def no_image_reason() -> str:
+    """Why the last image call on this thread returned no image ("" if it did)."""
+    return getattr(_last_call, "reason", "")
 
 
 @retry(

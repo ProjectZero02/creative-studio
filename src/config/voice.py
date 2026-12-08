@@ -29,7 +29,19 @@ from config.gemini_tts import (
 
 CHIRP_ENGINE = "chirp-3-hd"
 CHIRP_LABEL = "Chirp 3 HD"
-DEFAULT_VOICE_ENGINE = DEFAULT_GEMINI_TTS_MODEL
+# Ranking facts for Chirp, like the Gemini TTS entries in config/gemini_tts.py.
+CHIRP_RANK = {"released": "2025-03-21", "tier": "standard", "family": "chirp"}
+
+
+def _default_engine() -> str:
+    """The newest cost-effective voice model (config/model_rank.py), or
+    DEFAULT_VOICE_MODEL when it is set."""
+    from config.model_rank import default_value
+
+    return default_value("voice", DEFAULT_GEMINI_TTS_MODEL)
+
+
+DEFAULT_VOICE_ENGINE = _default_engine()
 
 # Old routes -> engine to preselect on /voice.
 LEGACY_ENGINE_FOR_ROUTE = {
@@ -38,6 +50,23 @@ LEGACY_ENGINE_FOR_ROUTE = {
 }
 
 VOICES = list(GEMINI_TTS_VOICES)
+
+
+def voice_style(name: str) -> str:
+    """The voice's one-word style in English ("Breezy"), or ""."""
+    from config.gemini_tts import GEMINI_TTS_VOICE_STYLES
+
+    return GEMINI_TTS_VOICE_STYLES.get(name, "")
+
+
+def voice_hint(name: str) -> str:
+    """The voice's style in the site language, for a picker hint ("" if none)."""
+    style = voice_style(name)
+    if not style:
+        return ""
+    from common.i18n import tr
+
+    return tr(f"voice.style.{style.lower()}", style)
 DEFAULT_VOICE = "Kore"
 DEFAULT_SECOND_VOICE = "Puck"
 DEFAULT_LANGUAGE = "en-US"
@@ -136,7 +165,7 @@ def engine_options() -> list[tuple[str, str, str]]:
     """(value, label, hint) for the model chip: Gemini models, then Chirp."""
     options = []
     for model_id, model in GEMINI_TTS_MODELS.items():
-        hint = "Newest · default" if model_id == DEFAULT_GEMINI_TTS_MODEL else ""
+        hint = "Recommended" if model_id == DEFAULT_VOICE_ENGINE else ""
         if not hint and supports_multi_speaker(model_id):
             hint = "Dialogue"
         options.append((model_id, model["label"], hint))

@@ -63,6 +63,7 @@ class LiveJob:
     display_url: str = ""
     mime_type: str = ""
     params: dict[str, Any] = field(default_factory=dict)
+    feature: str = ""  # the product its usage is counted under ("home_chat", "live")
     # Visible steps, as the studio pages show them: the stage names, the
     # index of the current one, when the run began and a rough length.
     stages: list[str] = field(default_factory=list)
@@ -71,6 +72,8 @@ class LiveJob:
     typical_seconds: int = 0
     # Story jobs: Story Studio's own task list [{"label", "status"}].
     tasks: list[dict] = field(default_factory=list)
+    # Test Mode: the result is a placeholder, not a real generation.
+    sample: bool = False
     # Set by LiveJobs.submit: tells listeners the job moved on while running.
     on_progress: Callable[[], None] | None = field(
         default=None, repr=False, compare=False
@@ -201,6 +204,7 @@ class LiveJobs:
         source: LiveJob | None = None,
         params: dict[str, Any] | None = None,
         run_async: bool = True,
+        feature: str = "",
     ) -> LiveJob:
         if kind not in KINDS:
             raise ValueError(f"Unknown job kind: {kind}")
@@ -230,6 +234,7 @@ class LiveJobs:
                 source_job=source.handle if source else "",
                 source_uri=(source.gcs_uri or source.display_url) if source else "",
                 params=dict(params or {}),
+                feature=feature,
             )
             job.on_progress = lambda: self._emit(job)
             try:
@@ -288,11 +293,20 @@ class LiveJobs:
         job.started_at = time.time()
         self._emit(job)
         try:
-            from common import usage
+            from common import test_mode, usage
 
-            runner = (self._runners or default_runners())[job.kind]
-            with usage.acting_for(job.owner):
-                result = runner(job)
+            # Pick the runner inside acting_for: in this worker thread that is
+            # the only way Test Mode knows whose job it is (audit A6).
+            with usage.acting_for(job.owner, feature=job.feature):
+                job.sample = test_mode.user_on()
+                runner = (self._runners or default_runners())[job.kind]
+                try:
+                    result = runner(job)
+                except test_mode.TestModeBlocked:
+                    # A path with no placeholder of its own hit the backstop:
+                    # show a sample instead of a failure.
+                    job.sample = True
+                    result = sample_result(job)
             job.gcs_uri = result.gcs_uri
             job.display_url = result.display_url
             job.mime_type = result.mime_type
@@ -389,9 +403,10 @@ def job_settings(job: LiveJob) -> dict[str, str]:
     if job.aspect_ratio and kind in ("image", "video"):
         legacy["aspect"] = job.aspect_ratio
     try:
-        from services.studio_options import clean
+        from services.studio_options import clean, for_owner
 
-        return clean(kind, {**legacy, **raw})
+        with for_owner(job.owner):
+            return clean(kind, {**legacy, **raw})
     except Exception:  # the registries failed to load; run with what we have
         logger.exception("Could not read the settings of %s", job.handle)
         return {**legacy, **raw}
@@ -440,10 +455,24 @@ def _image_refs(job: LiveJob) -> list[str]:
     return refs
 
 
+# Modes that change an existing clip, so they need an input video.
+_NEEDS_VIDEO = ("edit", "extend", "upscale")
+
+
 def _video_mode(job: LiveJob, settings: dict[str, str]) -> str:
-    """The studio mode; a text job with a picture becomes image-to-video."""
+    """The studio mode; a text job with a picture becomes image-to-video.
+
+    So does a job left on a mode that needs a base video (a saved "edit")
+    when it brings a picture and no video: Animate on a picture must make a
+    video from it, not fail asking for a clip to edit.
+    """
     mode = settings.get("mode") or "t2v"
-    if mode == "t2v" and (job_inputs(job, "first_frame") or job.source_uri):
+    picture = job_inputs(job, "first_frame") or (
+        job.source_uri and _mime(job.source_uri).startswith("image/")
+    )
+    if mode == "t2v" and picture:
+        return "i2v"
+    if mode in _NEEDS_VIDEO and picture and not job_inputs(job, "video"):
         return "i2v"
     return mode
 
@@ -611,6 +640,16 @@ def _mock_music(job: LiveJob) -> RunResult:
     return RunResult(gcs_uri="", display_url=urls[0], mime_type="audio/wav")
 
 
+def sample_result(job: LiveJob) -> RunResult:
+    """A placeholder for any kind of job (Test Mode, audit A6)."""
+    runner = {
+        "image": _mock_image,
+        "music": _mock_music,
+        "voice": _mock_voice,
+    }.get(job.kind, _mock_video)  # video and films get a sample clip
+    return runner(job)
+
+
 def _mock_voice(job: LiveJob) -> RunResult:
     from common.mock_generation import sample_audio
 
@@ -633,18 +672,21 @@ def _with_count(prompt: str, count: int) -> str:
     return f"{prompt}{sep}Give me {count} images."
 
 
-def _brand_prompt(job: LiveJob, prompt: str) -> str:
+def _brand_prompt(job: LiveJob, prompt: str, settings: dict[str, str]) -> str:
+    """The prompt with the picked brand (Home's Brand field, audit B5)."""
     from common import brand_kit
 
-    line = brand_kit.prompt_line(brand_kit.load(job.owner))
-    return f"{prompt}\n\n{line}" if line else prompt
+    if not prompt:
+        return prompt
+    return brand_kit.apply(prompt, brand_kit.choose(job.owner, settings.get("brand", "")))
 
 
 def _real_image(job: LiveJob) -> RunResult:
     from common.metadata import MediaItem, add_media_item_to_firestore
     from common.utils import create_display_url
     from config.gemini_image_models import get_gemini_image_model_config
-    from models.gemini import generate_image_from_prompt_and_images
+    from common.error_handling import GenerationError
+    from models.gemini import generate_image_from_prompt_and_images, no_image_reason
 
     settings = job_settings(job)
     job.progress(0)
@@ -654,9 +696,7 @@ def _real_image(job: LiveJob) -> RunResult:
     if cfg:
         inputs = inputs[: cfg.max_input_images]
     count = max(1, int(settings.get("count") or 1))
-    prompt = job.prompt
-    if settings.get("brand") == "on":
-        prompt = _brand_prompt(job, prompt)
+    prompt = _brand_prompt(job, job.prompt, settings)
     prompt = _with_count(prompt, count)
     aspect = settings.get("aspect") or job.aspect_ratio
     job.progress(1)
@@ -679,7 +719,9 @@ def _real_image(job: LiveJob) -> RunResult:
         )
     )
     if not gcs_uris:
-        raise RuntimeError("The model returned no image. Try rewording the prompt.")
+        raise GenerationError(
+            no_image_reason() or "The model returned no image. Try rewording the prompt."
+        )
     if count and len(gcs_uris) > count:
         gcs_uris, captions = gcs_uris[-count:], list(captions)[-count:]
     job.progress(3)
@@ -759,7 +801,7 @@ def _real_video(job: LiveJob) -> RunResult:
 
 def _real_omni(job: LiveJob, settings: dict[str, str]) -> RunResult:
     """Gemini Omni in every mode, as pages/veo.py build_omni_request does."""
-    from common.metadata import MediaItem, add_media_item_to_firestore
+    from common.metadata import add_media_item_to_firestore
     from common.utils import create_display_url
     from config.omni_models import get_omni_model_config
     from config.video_studio_models import (
@@ -769,6 +811,7 @@ def _real_omni(job: LiveJob, settings: dict[str, str]) -> RunResult:
     )
     from models.omni import generate_omni_video
     from models.requests import APIReferenceImage, OmniVideoGenerationRequest
+    from services.omni_library import omni_media_item
 
     mode = _video_mode(job, settings)
     omni = omni_mode(mode)
@@ -777,7 +820,7 @@ def _real_omni(job: LiveJob, settings: dict[str, str]) -> RunResult:
     last = (job_inputs(job, "last_frame") or [""])[0] if omni == "first_last" else ""
     video = (job_inputs(job, "video") or [""])[0] if mode in VIDEO_INPUT_MODES else ""
     refs = job_inputs(job, "references") if omni == "ref2v" else []
-    prompt = "" if job.params.get("auto_prompt") else job.prompt
+    prompt = "" if job.params.get("auto_prompt") else _brand_prompt(job, job.prompt, settings)
     request = OmniVideoGenerationRequest(
         prompt=prompt,
         duration_seconds=int(settings.get("duration") or 8),
@@ -796,25 +839,23 @@ def _real_omni(job: LiveJob, settings: dict[str, str]) -> RunResult:
     )
     job.progress(1)
     job.progress(2)
+    started = time.time()
     gcs_uri, _interaction = generate_omni_video(request)
+    took = time.time() - started
     if not gcs_uri:
         raise RuntimeError("The video model returned no video.")
     job.progress(3)
     cfg = get_omni_model_config(model)
     try:
         add_media_item_to_firestore(
-            MediaItem(
-                gcs_uris=[gcs_uri],
+            omni_media_item(
+                request,
+                gcs_uri,
+                job.owner,
+                model_name=cfg.model_name if cfg else model,
+                generation_time=took,
                 prompt=job.prompt
                 or f"{STUDIO_MODE_LABELS.get(mode)} to {request.resolution}",
-                mime_type="video/mp4",
-                aspect=request.aspect_ratio,
-                resolution=request.resolution,
-                duration=float(request.duration_seconds)
-                if mode not in VIDEO_INPUT_MODES
-                else None,
-                user_email=job.owner,
-                model=cfg.model_name if cfg else model,
                 mode=mode,
                 comment=f"Generated from Home via Gemini Omni mode: {omni}",
             )
@@ -848,7 +889,7 @@ def _real_veo(job: LiveJob, settings: dict[str, str]) -> RunResult:
     if cfg:
         count = min(count, cfg.max_samples)
     request = VideoGenerationRequest(
-        prompt=job.prompt,
+        prompt=_brand_prompt(job, job.prompt, settings),
         negative_prompt=settings.get("negative_prompt") or None,
         duration_seconds=int(settings.get("duration") or 8),
         video_count=count,

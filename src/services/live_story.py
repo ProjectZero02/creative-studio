@@ -120,6 +120,7 @@ def create_story_record(
     scene_count: int = 0,
     scene_seconds: int = 0,
     script: str = "",
+    brand: str = "",
 ) -> Story:
     """Save a new Story for ``owner``, merging inferred settings with explicit args.
 
@@ -199,6 +200,13 @@ def create_story_record(
     if script:
         story.input_mode = "script"
         story.raw_script = script
+    # The brand Home picked ("" is the default brand, "none" no brand).
+    from common import brand_kit
+
+    picked = brand_kit.choose(owner, brand)
+    snap = brand_kit.snapshot(picked)
+    if picked and snap:
+        story.brand_id, story.brand_json = picked["id"], snap
     return story_jobs.get_store().save(story, owner)
 
 

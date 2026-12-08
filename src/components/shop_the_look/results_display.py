@@ -147,20 +147,7 @@ def results_display():
                             with me.box(style=icon_style):
                                 me.icon("cinematic_blur")
                                 me.text("Create Video")
-                    if (
-                        state.look
-                        and state.look != 0
-                        and not state.result_image_gcs_uri
-                        and not state.is_loading
-                    ):
-                        with me.content_button(
-                            type="icon",
-                            on_click=on_click_vto_look,
-                            key="primary",
-                        ):
-                            with me.box(style=icon_style):
-                                me.icon("play_arrow")
-                                me.text("Try On")
+                    # Generate is in the page's sticky bar (pages/fashion.py).
                     with me.content_button(
                         type="icon",
                         on_click=on_click_clear_reference_image,

@@ -99,7 +99,8 @@ def test_veo_fields_show_when_veo_is_listed(monkeypatch):
 def test_image_labels_are_clear_and_music_matches_the_studio():
     labels = [o["label"] for o in studio_options.fields("image")[0]["options"]]
     assert "Nano Banana Pro · Gemini 3 Pro Image" in labels
-    assert studio_options.fields("music")[0]["default"] == "lyria-3-pro-preview"
+    # The newest cost-effective Lyria model (audit M1).
+    assert studio_options.fields("music")[0]["default"] == "lyria-3-clip-preview"
 
 
 def test_clean_trims_caps_and_checks_toggles():
@@ -228,8 +229,9 @@ def test_image_runner_passes_every_setting(monkeypatch, no_library):
         return ["gs://b/1.png"], 1.0, [""], None, []
 
     monkeypatch.setattr(gemini, "generate_image_from_prompt_and_images", fake)
-    monkeypatch.setattr(brand_kit, "load", lambda _o: {"name": "Acme"})
-    monkeypatch.setattr(brand_kit, "prompt_line", lambda _k: "Brand: Acme.")
+    monkeypatch.setattr(brand_kit, "_store", brand_kit.MemoryBrandStore())
+    brand_kit.forget()
+    acme = brand_kit.save_brand(OWNER, {"name": "Acme"})
     job = LiveJob(
         id="i",
         owner=OWNER,
@@ -241,7 +243,7 @@ def test_image_runner_passes_every_setting(monkeypatch, no_library):
             "settings": {
                 "model": "gemini-3-pro-image",
                 "size": "4K",
-                "brand": "on",
+                "brand": acme["id"],
                 "search": "on",
             },
             "inputs": {"references": [{"uri": "gs://b/ref.png"}]},
@@ -252,6 +254,7 @@ def test_image_runner_passes_every_setting(monkeypatch, no_library):
     assert calls["model_name"] == "gemini-3-pro-image" and calls["image_size"] == "4K"
     assert calls["use_search"] is True and calls["images"] == ["gs://b/ref.png"]
     assert calls["aspect_ratio"] == "16:9" and "Brand: Acme." in calls["prompt"]
+    brand_kit.forget()
     assert calls["thinking_level"] is None  # 3 Pro has no thinking setting
     assert job.stage == 3
 
@@ -279,7 +282,7 @@ def test_music_runner_uses_lyrics_count_and_image(monkeypatch, no_library):
     )
     live_jobs._real_music(job)
     assert (
-        calls["model_name"] == "lyria-3-pro-preview" and calls["lyrics"] == "Heave ho"
+        calls["model_name"] == "lyria-3-clip-preview" and calls["lyrics"] == "Heave ho"
     )
     assert calls["image_gcs_uri"] == "gs://b/cover.jpg"
     assert calls["image_mime_type"] == "image/jpeg"

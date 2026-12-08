@@ -30,6 +30,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from common import demos, verify_link
 from common import session_auth as sa
 from common.i18n import (
     LANG_COOKIE,
@@ -156,6 +157,7 @@ _PAGE = """<!doctype html>
           </div>
         </div>
         <button type="submit" class="submit">{s_submit}</button>
+        <p class="notice" role="status"{notice_hidden}>{notice}</p>
         <p class="error" id="form-error" role="alert"{error_hidden}>{error}</p>
       </form>
       <p class="help">{s_help}</p>
@@ -228,6 +230,7 @@ def render_login_page(
     next_path: str,
     email: str = "",
     error: str = "",
+    notice: str = "",
     lang: str = "en",
 ) -> str:
     """Return the sign-in page HTML. Every dynamic value is escaped."""
@@ -262,6 +265,8 @@ def render_login_page(
         autofocus_password=" autofocus" if email else "",
         error=html.escape(error),
         error_hidden="" if has_error else " hidden",
+        notice=html.escape(notice),
+        notice_hidden="" if notice else " hidden",
     )
 
 
@@ -276,18 +281,25 @@ def _login_response(
     next_path: str,
     email: str = "",
     error: str = "",
+    notice: str = "",
     status_code: int = 200,
 ) -> HTMLResponse:
     """Render the form with a fresh CSRF token (cookie + hidden field).
 
-    `error` is an i18n key (login.err_*) or plain text.
+    `error` and `notice` are i18n keys (login.*) or plain text.
     """
     token = sa.new_csrf_token()
     lang = request_lang(request)
     message = tl(lang, error) if error.startswith("login.") else error
+    note = tl(lang, notice) if notice.startswith("login.") else notice
     response = HTMLResponse(
         render_login_page(
-            csrf=token, next_path=next_path, email=email, error=message, lang=lang
+            csrf=token,
+            next_path=next_path,
+            email=email,
+            error=message,
+            notice=note,
+            lang=lang,
         ),
         status_code=status_code,
     )
@@ -320,17 +332,38 @@ async def login_page(request: Request):
     return _login_response(request, next_path=next_path)
 
 
-def _authenticate(email: str, password: str) -> dict | None:
-    """Return the user record if the password is right and the user is active."""
+def _authenticate(email: str, password: str) -> tuple[dict | None, str]:
+    """Return ``(record, "")`` if the password is right and the user is active
+    and confirmed, else ``(None, error key)``. Only a right password learns
+    that the account still needs confirming."""
     record = get_user_store().get(email) if email else None
     if record is None:
         burn_time(password)
-        return None
+        return None, "login.err_generic"
     if not verify_password(password, record.get("password_hash")):
-        return None
+        return None, "login.err_generic"
     if not record.get("active"):
-        return None
-    return record
+        return None, "login.err_generic"
+    if record.get("verified") is False:
+        return None, "login.err_unverified"
+    return record, ""
+
+
+@router.get(verify_link.PATH)
+async def verify_email(request: Request):
+    """Confirm a new user's email from the link their admin sent them."""
+    if not _session_mode():
+        return RedirectResponse("/home", status_code=302)
+    email = verify_link.read(request.query_params.get("token"))
+    record = await run_in_threadpool(get_user_store().get, email) if email else None
+    if record is None:
+        return _login_response(
+            request, next_path="/home", error="login.err_link", status_code=400,
+        )
+    if record.get("verified") is False:
+        await run_in_threadpool(get_user_store().update, email, verified=True)
+        sa.forget_user(email)
+    return _login_response(request, next_path="/home", email=email, notice="login.verified")
 
 
 @router.post("/login")
@@ -366,7 +399,7 @@ async def login_submit(request: Request):
             status_code=429,
         )
 
-    record = await run_in_threadpool(_authenticate, email, password)
+    record, problem = await run_in_threadpool(_authenticate, email, password)
     if record is None:
         sa.login_limiter.hit(keys[0])
         sa.ip_limiter.hit(keys[1])
@@ -375,7 +408,7 @@ async def login_submit(request: Request):
             request,
             next_path=next_path,
             email=email,
-            error="login.err_generic",
+            error=problem,
             status_code=401,
         )
 
@@ -480,6 +513,7 @@ def session_gate(identity, method: str, path: str, query: str, accept: str | Non
     * No valid session: page loads get a 302 to /login?next=..., everything
       else (Mesop /__ui__, /api, /media, assets) gets a 401.
     * /admin/* needs the admin role (the page re-checks in every handler too).
+    * The industry demo pages need the admin role too (a page load goes home).
     """
     if sa.is_public_path(path):
         return None
@@ -488,5 +522,10 @@ def session_gate(identity, method: str, path: str, query: str, accept: str | Non
             return RedirectResponse(login_redirect_url(path, query), status_code=302)
         return JSONResponse({"detail": "Not signed in"}, status_code=401)
     if is_admin_path(path) and identity.role != ROLE_ADMIN:
+        return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    if demos.is_demo_path(path) and identity.role != ROLE_ADMIN:
+        # The industry demos are for admins only (audit A3).
+        if sa.wants_html(method, path, accept):
+            return RedirectResponse("/home", status_code=302)
         return JSONResponse({"detail": "Forbidden"}, status_code=403)
     return None

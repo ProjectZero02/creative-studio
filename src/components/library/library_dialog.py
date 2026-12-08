@@ -34,8 +34,8 @@ def library_dialog(
     This component is fully controlled by a parent page.
     """
     dialog_style = me.Style(
-        width="65vw",
-        height="35vh",
+        width="min(1100px, 92vw)",
+        height="80vh",
         display="flex",
         flex_direction="column",
     )

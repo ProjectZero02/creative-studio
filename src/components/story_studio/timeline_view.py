@@ -64,6 +64,8 @@ class TimelineHandlers:
     scene_task: Callable
     fmt_secs: Callable[[float], str]
     on_render: Callable
+    # "Save to Library" after a failed save (story.library_error).
+    on_save_library: Callable | None = None
 
 
 def _money(value: float) -> str:
@@ -89,6 +91,29 @@ def film_stale(story: Story, used: StorySet | None) -> str:
     if used and story.set_version and story.set_version != used.version:
         return "Set changed since this film was made"
     return ""
+
+
+def _library_error(story: Story, busy: bool) -> None:
+    """Why the film is not in the Library, after a failed save."""
+    if story.library_error and story.final_uri and not busy:
+        me.text(
+            tx_dots("Not saved to your Library · " + story.library_error),
+            style=me.Style(font_size=13, color=me.theme_var("error")),
+            key="ss-library-error",
+        )
+
+
+def _save_library_button(story: Story, busy: bool, h: TimelineHandlers) -> None:
+    """The retry for a failed Library save."""
+    if story.library_error and story.final_uri and h.on_save_library:
+        me.button(
+            "Save to Library",
+            type="flat",
+            color="primary",
+            disabled=busy,
+            on_click=h.on_save_library,
+            key="ss-save-library",
+        )
 
 
 def download_url(story: Story, what: str) -> str:
@@ -146,10 +171,12 @@ def render_timeline(
                                 font_size=14, color=me.theme_var("on-surface-variant")
                             ),
                         )
+                        _library_error(story, False)
                     with me.box(classes="ss-player-actions"):
                         download_link(
                             "Download", download_url(story, "film"), "ss-dl-film", primary=True
                         )
+                        _save_library_button(story, False, h)
                         if not is_demo:
                             me.markdown("[Open library](/library)")
                         me.button(
@@ -321,7 +348,9 @@ def _render_edit_view(
                         "Edited since the last export",
                         style=me.Style(font_size=13, color=me.theme_var("primary")),
                     )
+                _library_error(story, busy)
             with me.box(classes="ss-edit-tools"):
+                _save_library_button(story, busy, h)
                 if stale and not job_open:
                     me.button(
                         "Make film" if not story.final_uri else "Update film",

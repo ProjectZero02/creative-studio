@@ -4,8 +4,18 @@
  */
 
 /* Usage page (/usage). */
-.gm-usage { display: flex; flex-direction: column; gap: 16px; max-width: 1040px; }
-.gm-usage-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.gm-usage { display: flex; flex-direction: column; gap: 16px; max-width: 1040px; container-type: inline-size; }
+/* Filters on top: the period, then (admins) whose usage. */
+.gm-usage-filters { display: flex; flex-direction: column; gap: 10px; }
+.gm-usage-filters .gm-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.gm-usage-filters .mat-mdc-form-field-subscript-wrapper { display: none; }
+/* Four totals side by side; two by two when the usage area is narrow
+   (phones, or inside Settings next to its menu), never three and one. */
+.gm-usage-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@container (max-width: 680px) {
+  .gm-usage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.gm-usage-stat.is-warn .gm-usage-stat-value { color: var(--sys-error); }
 /* Same quiet glass card as Settings (.gm-set-card), not a bright outline. */
 .gm-usage-stat, .gm-usage-card {
   display: flex; flex-direction: column; gap: 6px; padding: 16px 20px;
@@ -24,15 +34,23 @@
 .gm-usage-bar { width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--sys-primary); }
 .gm-usage-bar.is-zero { background: var(--sys-outline-variant, rgba(127, 127, 127, 0.3)); }
 .gm-usage-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--sys-on-surface-variant); }
-.gm-usage-table { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 0.7fr 0.7fr 1fr; gap: 8px 16px; font-size: 14px;
-  font-variant-numeric: tabular-nums; }
-.gm-usage-table-3 { grid-template-columns: minmax(0, 2fr) 0.7fr 1fr; }
+/* Tables: a name column, then figures that line up on their right edge,
+   headers included. -5 is Model / Type / Calls / Failed / Est. cost; -4 is
+   Product or Person / Calls / Failed / Est. cost. */
+.gm-usage-table { display: grid; gap: 8px 16px; font-size: 14px; font-variant-numeric: tabular-nums; align-items: baseline; }
+.gm-usage-table-5 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 0.7fr 0.7fr 0.9fr; }
+.gm-usage-table-4 { grid-template-columns: minmax(0, 2.6fr) 0.7fr 0.7fr 0.9fr; }
 .gm-usage-th { font-size: 12px; font-weight: 600; color: var(--sys-on-surface-variant); }
+.gm-usage-table > .is-num { text-align: right; }
 .gm-usage-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {
-  .gm-usage-stats { grid-template-columns: 1fr; }
-  .gm-usage-table { grid-template-columns: minmax(0, 1.6fr) 0.8fr 0.6fr 0.9fr; }
-  .gm-usage-table > :nth-child(5n + 4) { display: none; }
+  .gm-usage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gm-usage-stat-value { font-size: 22px; }
+  .gm-usage-table { gap: 8px 10px; font-size: 13px; }
+  /* Phones drop the Type column of the per model table. */
+  .gm-usage-table-5 { grid-template-columns: minmax(0, 1.6fr) 0.6fr 0.6fr 0.9fr; }
+  .gm-usage-table-5 > :nth-child(5n + 2) { display: none; }
+  .gm-usage-table-4 { grid-template-columns: minmax(0, 1.8fr) 0.6fr 0.6fr 0.9fr; }
 }
 
 /* Library stars and collections. */
@@ -106,7 +124,7 @@ html body .gm-lib-view .mat-mdc-select-value { font-size: 14px; font-weight: 500
 .gm-brand-swatch .mat-mdc-form-field { width: 64px; }
 .gm-brand-swatch .mat-mdc-form-field-subscript-wrapper { display: none; }
 .gm-brand-swatch input[type="color"] { height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
-.gm-brand-hex { font-family: ui-monospace, monospace; font-size: 13px; }
+.gm-brand-hex { font-family: ui-monospace, monospace; font-size: 13px; direction: ltr; unicode-bidi: isolate; }
 .gm-brand-logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
 .gm-brand-logo { width: 96px; height: 64px; display: flex; align-items: center; justify-content: center; padding: 6px;
   border-radius: 10px; background: repeating-conic-gradient(rgba(127,127,127,.15) 0% 25%, transparent 0% 50%) 50% / 12px 12px; }
@@ -114,11 +132,13 @@ html body .gm-lib-view .mat-mdc-select-value { font-size: 14px; font-weight: 500
 .gm-brand-logo-row .mat-mdc-form-field { width: 180px; }
 .gm-brand-logo-row .mat-mdc-form-field-subscript-wrapper { display: none; }
 /* The Corner select at the same 40px height as the buttons beside it. */
-.gm-brand-logo-row .mat-mdc-form-field {
+.gm-brand-logo-row .mat-mdc-form-field,
+.gm-brand-web .mat-mdc-form-field {
   --mat-form-field-container-height: 40px;
   --mat-form-field-container-vertical-padding: 8px;
 }
-.gm-brand-logo-row .mat-mdc-form-field-infix {
+.gm-brand-logo-row .mat-mdc-form-field-infix,
+.gm-brand-web .mat-mdc-form-field-infix {
   min-height: var(--gm-control-h, 40px) !important; box-sizing: border-box;
   padding-top: calc((var(--gm-control-h, 40px) - 24px) / 2) !important;
   padding-bottom: calc((var(--gm-control-h, 40px) - 24px) / 2) !important;
@@ -138,7 +158,7 @@ html body .gm-lib-view .mat-mdc-select-value { font-size: 14px; font-weight: 500
 .gm-brand .mat-mdc-button:not(.mat-mdc-unelevated-button):not(:disabled):hover { background-color: var(--gm-tonal-hover, rgba(127, 127, 127, 0.14)); }
 .gm-brand .mat-mdc-button:focus-visible,
 .gm-brand .mat-mdc-unelevated-button:focus-visible,
-.gm-brand-card:focus-visible { outline: 2px solid var(--sys-primary); outline-offset: 2px; }
+.gm-brand-tile:focus-visible { outline: 2px solid var(--sys-primary); outline-offset: 2px; }
 .gm-brand-color .mat-mdc-button { height: 32px !important; padding: 0 12px !important; }
 /* Colour chip: a compact swatch so the chip matches the 40px buttons. */
 .gm-brand-color { height: var(--gm-control-h, 40px); box-sizing: border-box; padding: 4px; }
@@ -148,18 +168,36 @@ html body .gm-lib-view .mat-mdc-select-value { font-size: 14px; font-weight: 500
 .gm-brand-swatch .mdc-notched-outline { display: none; }
 .gm-brand-swatch input[type="color"] { width: 44px; height: 32px; border-radius: 8px; }
 .gm-brand-colors { margin-top: 6px; }
-/* Brands list: cards on the left, the editor on the right. */
-.gm-brand-page { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 20px; align-items: start; }
-.gm-brand-page .gm-brand { max-width: none; }
-.gm-brand-list { display: flex; flex-direction: column; gap: 8px; }
-.gm-brand-card { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; border-radius: 14px;
-  background: var(--gm-tonal, rgba(127, 127, 127, 0.08)); cursor: pointer; transition: background-color 160ms ease; }
-.gm-brand-card:hover { background: var(--gm-tonal-hover, rgba(127, 127, 127, 0.12)); }
-.gm-brand-card.is-on { background: var(--sys-secondary-container, rgba(127, 127, 127, 0.18)); color: var(--sys-on-secondary-container, inherit); }
-.gm-brand-card-logo { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 10px; display: flex; align-items: center;
-  justify-content: center; overflow: hidden; background: var(--gm-field-bg, rgba(127, 127, 127, 0.05)); }
-.gm-brand-card-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.gm-brand-card-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Brands works like the Library: a grid of brand cards, and the editor full
+   width in place of the grid (audit B1). */
+.gm-brand-page { display: flex; flex-direction: column; gap: 16px; }
+.gm-brand-page .gm-brand { max-width: 860px; }
+.gm-brand-bar { display: flex; align-items: center; gap: 12px; }
+.gm-brand-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.gm-brand-tile { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; cursor: pointer;
+  background: var(--gm-tonal, rgba(127, 127, 127, 0.08)); transition: background-color 160ms ease; }
+.gm-brand-tile:hover { background: var(--gm-tonal-hover, rgba(127, 127, 127, 0.14)); }
+.gm-brand-tile:focus-visible { outline: 2px solid var(--sys-primary); outline-offset: 2px; }
+.gm-brand-tile-logo { height: 112px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; padding: 12px; box-sizing: border-box; color: var(--sys-on-surface-variant);
+  background: var(--gm-field-bg, rgba(127, 127, 127, 0.05)); }
+.gm-brand-tile-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.gm-brand-tile-logo .mat-icon { font-size: 32px; width: 32px; height: 32px; }
+.gm-brand-tile-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0 2px 2px; }
+.gm-brand-tile-text > * { min-width: 0; }
+/* "From website" on Add brand: the field and Fill in on one 40px row. */
+.gm-brand-web { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.gm-brand-web > :first-child { flex: 1 1 260px; min-width: 0; }
+.gm-brand-web .mat-mdc-form-field { width: 100%; }
+.gm-brand-web .mat-mdc-form-field-subscript-wrapper { display: none; }
+.gm-brand-empty { gap: 8px; }
+.gm-brand-empty-title { font-size: 16px; font-weight: 500; }
+.gm-brand-empty .gm-brand-actions { margin-top: 8px; }
+.gm-brand-actions .mat-mdc-button:not(.mat-mdc-unelevated-button) {
+  height: var(--gm-control-h, 40px); padding: 0 16px; border-radius: 999px;
+  background-color: var(--gm-tonal, rgba(127, 127, 127, 0.08)); color: var(--sys-on-surface);
+  --mdc-text-button-label-text-color: var(--sys-on-surface); --mat-text-button-label-text-color: var(--sys-on-surface);
+}
 .gm-brand-card-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-brand-dots { display: flex; align-items: center; gap: 4px; }
 .gm-brand-dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.25); }
@@ -167,11 +205,6 @@ html body .gm-lib-view .mat-mdc-select-value { font-size: 14px; font-weight: 500
 .gm-brand-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .gm-brand-head-actions, .gm-brand-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gm-brand-confirm { padding: 8px 12px; border-radius: 12px; background: var(--gm-tonal, rgba(127, 127, 127, 0.08)); }
-@media (max-width: 760px) {
-  .gm-brand-page { grid-template-columns: minmax(0, 1fr); }
-  .gm-brand-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
-  .gm-brand-card { flex: 0 0 auto; max-width: 220px; }
-}
 
 /* Text inside the classed boxes above (me.text renders its own block). */
 .gm-usage-model > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -209,4 +242,12 @@ html body .gm-lightbox { backdrop-filter: blur(2px); }
 @media (max-width: 600px) {
   .gm-lightbox-panel { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; }
   .gm-lightbox-body { padding: 60px 16px 16px; }
+}
+
+/* An open dialog (components/dialog.py: a fixed, z-index 1000 overlay) sits in
+   a page child layered at z-index 1, below the open sidebar (20). Lift that
+   child while a dialog is open, as for the lightbox above, so the sidebar
+   never covers the dialog. */
+html body .gm-page > :has([style*="position: fixed"][style*="display: block"][style*="z-index: 1000"]) {
+  z-index: 1000 !important;
 }

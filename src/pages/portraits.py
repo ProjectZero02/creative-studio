@@ -47,6 +47,7 @@ from components.page_scaffold import (
     page_scaffold,
 )
 from components.selfie_camera.selfie_camera import selfie_camera
+from components.demo_gate import refused as demo_refused
 from config.default import ABOUT_PAGE_CONTENT, Default
 from config.veo_models import get_veo_model_config
 from config.video_studio_models import (
@@ -71,7 +72,7 @@ config = Default()
 veo_model_name = VeoModelSetup.init()
 
 
-with open("config/about_content.json", "r") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     MOTION_PORTRAITS_INFO = next(
         (s for s in about_content["sections"] if s.get("id") == "motion_portraits"), None
@@ -122,6 +123,8 @@ from config.portrait_styles import PORTRAIT_STYLES
 @me.page(path="/motion_portraits", title="Motion Portraits - Creative Studio")
 def motion_portraits_page():
     """Implement the Motion Portraits page."""
+    if demo_refused("motion_portraits"):
+        return
     state = me.state(AppState)
     with page_scaffold(page_name="motion_portraits"):  # pylint: disable=not-context-manager
         motion_portraits_content(state)

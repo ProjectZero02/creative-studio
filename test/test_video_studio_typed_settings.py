@@ -132,7 +132,9 @@ def _chips(model_id):
     from pages import veo
 
     state = PageState(veo_model=model_id)
-    with patch.object(veo, "chip_menu") as chip:
+    # The brand chips read the signed-in person from Mesop, which a unit test
+    # has no context for; test_brand_everywhere covers the brand choice.
+    with patch.object(veo, "chip_menu") as chip, patch.object(veo, "_brand_chips"):
         veo._veo_chips(state)
     return {c.kwargs["key"]: c.kwargs for c in chip.call_args_list}
 

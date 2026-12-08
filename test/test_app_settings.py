@@ -28,14 +28,14 @@ def local_settings(tmp_path, monkeypatch):
 
 
 def test_demos_are_hidden_by_default(local_settings):
-    assert local_settings.get("show_demos") is False
+    assert local_settings.get("demo_users") == []
 
 
 def test_set_value_saves_and_refreshes(local_settings):
-    local_settings.set_value("show_demos", True)
-    assert local_settings.get("show_demos") is True
+    local_settings.set_value("demo_users", ["a@example.com"])
+    assert local_settings.get("demo_users") == ["a@example.com"]
     local_settings.clear_cache()
-    assert local_settings.get("show_demos") is True  # read back from the file
+    assert local_settings.get("demo_users") == ["a@example.com"]  # read back from the file
 
 
 def test_unknown_setting_is_refused(local_settings):
@@ -51,12 +51,10 @@ def test_side_menu_hides_demo_group(local_settings):
     assert {p["display"] for p in demos} >= {"Fashion", "Interiors", "Product 360", "Brand kit"}
 
 
-def test_old_saved_demo_switch_is_reset_once(local_settings):
+def test_the_old_everyone_switch_is_ignored(local_settings):
     import json
 
     with open(local_settings.LOCAL_PATH, "w", encoding="utf-8") as f:
-        json.dump({"show_demos": True}, f)  # saved before settings_version
-    assert local_settings.get("show_demos") is False
-    local_settings.set_value("show_demos", True)  # an admin turns it on again
-    local_settings.clear_cache()
-    assert local_settings.get("show_demos") is True
+        json.dump({"show_demos": True, "settings_version": local_settings.VERSION}, f)
+    assert "show_demos" not in local_settings.get_all()
+    assert local_settings.get("demo_users") == []

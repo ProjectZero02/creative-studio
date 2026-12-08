@@ -60,6 +60,7 @@ PUBLIC_PATHS = (
     "/login",
     "/logout",
     "/account/renew",
+    "/verify",
     "/healthz",
     "/readyz",
     "/favicon.ico",

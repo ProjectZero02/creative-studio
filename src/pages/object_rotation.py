@@ -25,6 +25,7 @@ from common import authz
 from common.i18n import tx
 from common.storage import store_to_gcs
 from common.utils import create_display_url
+from components import brand_picker
 from components.header import header
 from components.library.events import LibrarySelectionChangeEvent
 from components.library.library_chooser_button import library_chooser_button
@@ -105,26 +106,6 @@ def _uploader_placeholder(
         )
 from components.page_scaffold import page_frame, page_scaffold
 
-from components.dialog import dialog
-import json
-
-with open("config/about_content.json", "r") as f:
-    about_content = json.load(f)
-    OBJECT_ROTATION_INFO = next(
-        (s for s in about_content["sections"] if s.get("id") == "object_rotation"),
-        None,
-    )
-
-def open_info_dialog(e: me.ClickEvent):
-    state = me.state(PageState)
-    state.info_dialog_open = True
-    yield
-
-def close_info_dialog(e: me.ClickEvent):
-    state = me.state(PageState)
-    state.info_dialog_open = False
-    yield
-
 from components.demo_flow.demo_flow import (
     DEMO_STYLESHEETS,
     cicon,
@@ -136,6 +117,7 @@ from components.demo_flow.demo_flow import (
     tx_ctx,
 )
 from components.generation_progress.generation_progress import friendly_error
+from components.demo_gate import refused as demo_refused
 from models.object_rotation import generate_product_views, save_object_rotation_project
 from state.state import AppState
 from config.default import Default as cfg
@@ -153,6 +135,10 @@ class PageState:
     show_snackbar: bool = False
     info_dialog_open: bool = False
     snackbar_message: str = ""
+    # Brand for the 360 video ("" default brand, "none" no brand) and
+    # whether its logo is drawn on the video (components/brand_picker.py).
+    brand_id: str = ""
+    brand_logo: bool = False
 
 
 def show_snackbar(state: PageState, message: str):
@@ -217,14 +203,14 @@ STEPS = ["Upload product photo", "Get four views", "Make the 360 video"]
     stylesheets=DEMO_STYLESHEETS,
 )
 def object_rotation_page():
+    if demo_refused("object_rotation"):
+        return
     state = me.state(PageState)
     with page_scaffold(page_name="object_rotation"):  # pylint: disable=E1129:not-context-manager
         with page_frame():  # pylint: disable=E1129:not-context-manager
             header(
                 "Product 360",
                 "360",
-                show_info_button=True,
-                on_info_click=open_info_dialog,
                 description=(
                     "Turn one product photo into four studio views and a "
                     "360° spin video."
@@ -237,23 +223,6 @@ def object_rotation_page():
 
 def page_content():
     state = me.state(PageState)
-
-    if state.info_dialog_open:
-        with dialog(is_open=state.info_dialog_open):  # pylint: disable=not-context-manager
-            if OBJECT_ROTATION_INFO:
-                me.text(f"About {OBJECT_ROTATION_INFO["title"]}", type="headline-6")
-                me.markdown(OBJECT_ROTATION_INFO["description"])
-            else:
-                me.text("About Object Rotation", type="headline-6")
-                me.markdown("Information for this page has not been configured yet.")
-            
-            me.divider()
-            me.text("Current Settings", type="headline-6")
-            me.text(f"Image Model: {cfg.OBJECT_ROTATION_IMAGE_MODEL}")
-            me.text(f"Video Model: {cfg.OBJECT_ROTATION_VIDEO_MODEL}")
-            
-            with me.box(style=me.Style(margin=me.Margin(top=16))):
-                me.button("Close", on_click=close_info_dialog, type="flat")
 
     with me.box(classes="gm-studio gm-demo"):
         demo_steps(
@@ -624,8 +593,36 @@ def step3_content():
                     disabled=state.is_generating_video,
                 )
     with me.box(classes="gm-demo-bar"):
+        owner = me.state(AppState).user_email
+        with me.box(classes="gm-demo-bar-settings"):
+            with me.box(classes="gm-demo-select-sm gm-demo-select-brand"):
+                brand_picker.brand_select(
+                    owner=owner,
+                    choice=state.brand_id,
+                    on_change=on_brand_change,
+                    key="p360_brand",
+                )
+            brand = brand_picker.resolve(owner, state.brand_id)
+            if brand and brand.get("logo_uri"):
+                me.checkbox(
+                    label=tx("Logo"),
+                    checked=state.brand_logo,
+                    on_change=on_logo_change,
+                    disabled=state.is_generating_video,
+                    key="p360_logo",
+                )
         with me.box(classes="gm-demo-bar-actions"):
             me.button("Back", on_click=on_step_back, type="stroked")
+
+
+def on_brand_change(e: me.SelectSelectionChangeEvent):
+    me.state(PageState).brand_id = brand_picker.picked_value(e)
+    yield
+
+
+def on_logo_change(e: me.CheckboxChangeEvent):
+    me.state(PageState).brand_logo = bool(e.checked)
+    yield
 
 # Event Handlers for Step 3
 from common.metadata import MediaItem, add_media_item_to_firestore
@@ -639,10 +636,16 @@ def on_generate_video(e: me.ClickEvent):
     yield
 
     try:
+        brand = brand_picker.resolve(app_state.user_email, state.brand_id)
         video_uri = generate_rotation_video(
             state.rotation_project["product_views"],
-            video_model=cfg.OBJECT_ROTATION_VIDEO_MODEL
+            video_model=cfg.OBJECT_ROTATION_VIDEO_MODEL,
+            brand=brand,
         )
+        if state.brand_logo and brand and brand.get("logo_uri"):
+            from services.brand_video import burn_logo
+
+            video_uri = burn_logo(video_uri, brand)
         state.rotation_project["final_video_uri"] = video_uri
 
         # Create and save the final MediaItem

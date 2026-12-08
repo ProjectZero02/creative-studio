@@ -90,13 +90,13 @@ def test_header_translates_titles_off_the_menu(lang):
     lang("ar")
     title, purpose = localized_title_and_purpose(
         "Brands",
-        "Logos, colours and tone, applied to films and images.",
+        "Logos, colours and tone for images, videos, films and demos.",
         from_nav=False,
     )
     assert title == "العلامات التجارية"
     assert (
         purpose
-        == shell.AR_TEXT["Logos, colours and tone, applied to films and images."]
+        == shell.AR_TEXT["Logos, colours and tone for images, videos, films and demos."]
     )
     lang("en")
     assert localized_title_and_purpose("Brands", "Own copy", from_nav=False) == (

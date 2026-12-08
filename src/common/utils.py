@@ -184,6 +184,9 @@ def create_display_url(gcs_uri: str) -> str:
       access (for example cross-tenant IAP users) can still load the asset.
     * otherwise: the plain ``storage.cloud.google.com`` link.
     """
+    if gcs_uri and gcs_uri.startswith("local://"):
+        # A local mock run's own files (Film Studio's demo films).
+        return "/story-media/" + gcs_uri[len("local://") :]
     if not gcs_uri or not gcs_uri.startswith("gs://"):
         return ""
 

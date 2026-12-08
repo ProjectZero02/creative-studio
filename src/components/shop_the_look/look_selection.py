@@ -374,26 +374,7 @@ def look_selection():
                                 ),
                             ),
                         )
-    with me.box(
-        style=me.Style(
-            display="flex",
-            flex_direction="row",
-            gap=5,
-            align_items="right",
-        ),
-    ):
-        me.button(
-            "Continue",
-            type="flat",
-            style=me.Style(
-                width=75,
-                height=40,
-                border_radius=5,
-                cursor="pointer",
-                margin=me.Margin(left=5, top=10),
-            ),
-            on_click=on_continue_click,
-        )
+    # Continue is in the page's sticky bar (pages/fashion.py _look_bar).
 
 
 def on_upload_article_image(e: me.UploadEvent):

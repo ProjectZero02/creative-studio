@@ -65,7 +65,7 @@ class PageState:
     show_save_template_dialog: bool = False
 
 
-with open("config/about_content.json") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     WRITERS_WORKSHOP_INFO = {
         "title": "Gemini Writers Workshop",

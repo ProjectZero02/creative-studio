@@ -62,6 +62,8 @@ def dialog(is_open: bool, dialog_style: Optional[me.Style] = None, key: Optional
         pointer_events=dialog_style.pointer_events if dialog_style and dialog_style.pointer_events is not None else defaults["pointer_events"],
         width=dialog_style.width if dialog_style and dialog_style.width is not None else defaults["width"],
         max_width=dialog_style.max_width if dialog_style and dialog_style.max_width is not None else defaults["max_width"],
+        height=dialog_style.height if dialog_style and dialog_style.height is not None else None,
+        box_sizing="border-box",
     )
 
     with me.box(

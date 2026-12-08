@@ -202,6 +202,8 @@ html body .gm-demo-bar-settings { display: flex; align-items: center; gap: 8px; 
 html body .gm-demo-bar-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 html body .gm-demo-bar-actions button { height: var(--gm-control-h); padding: 0 20px; }
 html body .gm-demo-select-sm { width: 120px; }
+/* The brand picker holds names, not numbers (audit B5). */
+html body .gm-demo-select-sm.gm-demo-select-brand { width: 200px; }
 html body .gm-demo-select-sm .mat-mdc-form-field-subscript-wrapper,
 html body .gm-demo-settings .mat-mdc-form-field-subscript-wrapper { display: none; }
 html body .gm-demo-primary .mat-mdc-unelevated-button:not(:disabled) {
@@ -344,3 +346,23 @@ html body .gm-demo-fill :is(.mat-mdc-form-field, .mat-mdc-text-field-wrapper, .m
 }
 html body .gm-demo-fill .mat-mdc-form-field-subscript-wrapper { display: none; }
 html body .gm-demo-fill textarea { flex: 1 1 auto; min-height: 120px; }
+
+/* A library chooser (a position: fixed overlay) inside a demo or Film Studio
+   panel: drop the panel blur while it is open. backdrop-filter makes the
+   panel the containing block, which trapped the dialog inside the card. */
+html:root body :is(.gm-demo-card, .gm-demo-settings, .gm-demo-result, .ss-card, .ss-stepper, .ss-panel):has([style*="position: fixed"][style*="display: block"]) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+}
+
+/* Shop the look: the next step stays in view while the catalog scrolls. */
+html body .gm-demo-bar-sticky {
+  position: sticky; bottom: 12px; z-index: 5;
+  padding: 10px 12px; border-radius: 16px;
+  background: var(--gm-glass-solid); box-shadow: var(--gm-glass-shadow);
+}
+/* A chooser dialog opened from a demo action row: the row's full-width
+   button rules must not reach the buttons and switch inside the dialog. */
+html body .gm-demo-actions [style*="position: fixed"] :is(button, .mat-mdc-button-base) { width: auto; }
+html body .gm-demo-actions [style*="position: fixed"] .mdc-switch { width: 52px; height: auto; padding: 0; }

@@ -225,6 +225,29 @@ _DURATION_PART = re.compile(
 )
 
 
+# The Setup duration dropdown: (value, seconds). "" is Auto (Gemini decides).
+DURATION_CHOICES: list[tuple[str, int]] = [
+    ("", 0),
+    ("15s", 15),
+    ("30s", 30),
+    ("45s", 45),
+    ("60s", 60),
+    ("90s", 90),
+    ("2 min", 120),
+    ("3 min", 180),
+]
+
+
+def duration_choice(text: str) -> str:
+    """The dropdown value for a length ("" for Auto). A length that is not
+    listed, such as one parsed from a typed idea, snaps to the nearest one."""
+    secs = parse_duration_text(text)
+    if not secs:
+        return ""
+    listed = [c for c in DURATION_CHOICES if c[1]]
+    return min(listed, key=lambda c: (abs(c[1] - secs), c[1]))[0]
+
+
 def parse_duration_text(text: str) -> int | None:
     """Seconds asked for in the Setup duration box.
 
@@ -303,7 +326,10 @@ def blueprint_cost(
             sum(parts[:k]) for parts in takes_parts for k in range(1, len(parts))
         )
         video += reread * per_second * spec.input / 1e6
-    image = pricing.image_cost(cfg.GEMINI_IMAGE_GEN_MODEL, "1k", fetch=False) or 0.0
+    from config.model_rank import default_value
+
+    image_model = default_value("image", cfg.GEMINI_IMAGE_GEN_MODEL)
+    image = pricing.image_cost(image_model, "1k", fetch=False) or 0.0
     voice = 0.0
     if narrated_seconds > 0:
         words = narrated_seconds * NARRATOR_WPS

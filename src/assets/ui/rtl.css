@@ -155,17 +155,20 @@ html[dir="rtl"] body input[type="url"] { direction: ltr; text-align: right; }
 /* Things people wrote (prompts, chat and film titles, brand names) inside the
    Arabic UI: keep their own direction, isolated from the labels around them. */
 html[dir="rtl"] body .gm-history-item,
-html[dir="rtl"] body .gm-brand-card-text > *,
+html[dir="rtl"] body .gm-brand-tile-text > *,
 html[dir="rtl"] body .ss-story-body > :first-child { unicode-bidi: plaintext; }
 
 /* ---------- Numbers inside Arabic text ----------
    "<$0.01", "1,234" and "0:03 / 0:20" are left-to-right runs: in a
    right-to-left cell "<" would mirror to ">" and jump to the other end. Usage
    values keep their own direction and stay right-aligned. */
-html[dir="rtl"] body .gm-usage-stat-value,
-html[dir="rtl"] body .gm-usage-table > :not(.gm-usage-model):not(.gm-usage-th) { direction: ltr; text-align: right; }
-/* The Type column (5-column table) is translated text: keep it right to left. */
-html[dir="rtl"] body .gm-usage-table:not(.gm-usage-table-3) > :nth-child(5n + 2) { direction: rtl; }
+html[dir="rtl"] body .gm-usage-stat-value { direction: ltr; text-align: right; }
+html[dir="rtl"] body .gm-usage-table > .gm-usage-td.is-num { direction: ltr; }
+/* Figures and their headers line up on the far (left) edge in Arabic. */
+html[dir="rtl"] body .gm-usage-table > .is-num { text-align: left; }
+/* The Type column is translated text: right to left, like the names. */
+html[dir="rtl"] body .gm-usage-table > .gm-usage-td:not(.is-num),
+html[dir="rtl"] body .gm-usage-table > .gm-usage-th:not(.is-num) { text-align: right; }
 html[dir="rtl"] body .gm-usage-model { unicode-bidi: plaintext; text-align: right; }
 html[dir="rtl"] body .gm-ltr { direction: ltr; unicode-bidi: isolate; }
 

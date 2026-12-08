@@ -61,7 +61,7 @@ IMAGE_BOX_STYLE = me.Style(
     margin=me.Margin(top=16),
 )
 
-with open("config/about_content.json", "r") as f:
+with open("config/about_content.json", encoding="utf-8") as f:
     about_content = json.load(f)
     VTO_INFO = next(
         (s for s in about_content["sections"] if s.get("id") == "vto"), None
@@ -72,6 +72,8 @@ with open("config/about_content.json", "r") as f:
 class PageState:
     """VTO Page State"""
 
+    # Brand for the virtual model ("" default brand, "none" no brand).
+    brand_id: str = ""
     person_image_file: me.UploadedFile = None
     person_image_gcs: str = ""
     person_image_display_url: str = ""
@@ -165,6 +167,11 @@ def on_click_generate_person(e: me.ClickEvent):
         generator.set_value("MST", selected_mst_obj["prompt_fragment"])
         generator.set_value("variant", selected_variant_obj["prompt_fragment"])
         prompt = generator.build_prompt()
+        from common import brand_kit
+
+        prompt = brand_kit.apply(
+            prompt, brand_kit.choose(me.state(AppState).user_email, state.brand_id)
+        )
 
         print(f"Generated prompt: {prompt}")
 

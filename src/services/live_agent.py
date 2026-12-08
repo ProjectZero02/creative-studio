@@ -576,6 +576,7 @@ class LiveCall:
             aspect_ratio=aspect_ratio,
             source=source,
             params=params,
+            feature="live",
         )
         # Show the work: go to the studio, type the prompt, point at Generate.
         await self.ui(
@@ -701,6 +702,7 @@ class LiveCall:
             "scene_count",
             "scene_seconds",
             "script",
+            "brand",
         }
         story = live_story.create_story_record(
             self.owner,

@@ -16,13 +16,14 @@
 
 import json
 import mimetypes
+import time
 import uuid
 from collections.abc import Generator
 
 import mesop as me
 
 from common.analytics import get_logger
-from common.metadata import MediaItem, add_media_item_to_firestore
+from common.metadata import add_media_item_to_firestore
 from common.storage import generate_upload_signed_url, store_to_gcs
 from common.utils import create_display_url, https_url_to_gcs_uri
 from components.dialog import dialog, dialog_actions
@@ -43,6 +44,7 @@ from config.video_studio_models import VIDEO_STUDIO_PATH
 from config.video_studio_models import omni_link_params as video_studio_redirect_params
 from models.omni import find_missing_required_media, generate_omni_video
 from models.requests import APIReferenceImage, OmniVideoGenerationRequest
+from services.omni_library import omni_media_item
 from state.omni_state import PageState
 from state.state import AppState
 
@@ -1092,7 +1094,9 @@ def on_click_generate(_e: me.ClickEvent) -> Generator[None]:
 
     try:
         model_config = get_omni_model_config(state.omni_model)
+        started = time.time()
         gcs_uri, interaction_id = generate_omni_video(req)
+        took = time.time() - started
 
         state.result_gcs_uri = gcs_uri
         state.result_display_url = create_display_url(gcs_uri)
@@ -1137,14 +1141,13 @@ def on_click_generate(_e: me.ClickEvent) -> Generator[None]:
             state.chat_messages_json = json.dumps(ui_messages)
 
         # Log item to library
-        item = MediaItem(
-            gcs_uris=[gcs_uri],
+        item = omni_media_item(
+            req,
+            gcs_uri,
+            app_state.user_email,
+            model_name=model_config.model_name,
+            generation_time=took,
             prompt=library_prompt,
-            mime_type="video/mp4",
-            aspect=state.aspect_ratio,
-            resolution=state.resolution,
-            user_email=app_state.user_email,
-            model=model_config.model_name,
             comment=f"Generated via Gemini Omni mode: {state.omni_mode}",
         )
         add_media_item_to_firestore(item)
@@ -1192,7 +1195,9 @@ def on_send_chat_turn(_e: me.ClickEvent) -> Generator[None]:
     try:
         model_config = get_omni_model_config(state.omni_model)
         # Call model
+        started = time.time()
         gcs_uri, interaction_id = generate_omni_video(req)
+        took = time.time() - started
 
         state.result_gcs_uri = gcs_uri
         state.result_display_url = create_display_url(gcs_uri)
@@ -1232,14 +1237,13 @@ def on_send_chat_turn(_e: me.ClickEvent) -> Generator[None]:
         state.chat_messages_json = json.dumps(ui_messages)
 
         # Log item to library
-        item = MediaItem(
-            gcs_uris=[gcs_uri],
+        item = omni_media_item(
+            req,
+            gcs_uri,
+            app_state.user_email,
+            model_name=model_config.model_name,
+            generation_time=took,
             prompt=chat_prompt,
-            mime_type="video/mp4",
-            aspect=state.aspect_ratio,
-            resolution=state.resolution,
-            user_email=app_state.user_email,
-            model=model_config.model_name,
             comment="Refined via Gemini Omni chat",
         )
         add_media_item_to_firestore(item)

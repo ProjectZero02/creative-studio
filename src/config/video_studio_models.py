@@ -38,17 +38,24 @@ from config.veo_models import get_version_id_by_model_name as _veo_version_id
 
 
 def _default_video_model_id(model_name: str) -> str:
-    """The default video model id for a configured model name.
+    """The default video model id.
 
-    ``DEFAULT_VEO_MODEL_NAME`` (kept under its old name so existing deploys
-    still work) now defaults to Gemini Omni. A ``veo-*`` name brings Veo back
-    as the default; an unknown name falls back to the default Omni model.
+    The newest cost-effective video model (config/model_rank.py). When
+    ``DEFAULT_VEO_MODEL_NAME`` is set (kept under its old name so existing
+    deploys still work), it pins the default: a ``veo-*`` name brings Veo
+    back; an unknown name falls back to the default Omni model.
     """
-    return (
-        _omni_version_id(model_name)
-        or _veo_version_id(model_name)
-        or DEFAULT_OMNI_VERSION_ID
-    )
+    import os
+
+    from config.model_rank import default_value
+
+    if os.environ.get("DEFAULT_VEO_MODEL_NAME", "").strip():
+        return (
+            _omni_version_id(model_name)
+            or _veo_version_id(model_name)
+            or DEFAULT_OMNI_VERSION_ID
+        )
+    return default_value("video", DEFAULT_OMNI_VERSION_ID)
 
 
 # The video model every page starts on: Video Studio, Shop the Look, Motion
@@ -114,16 +121,24 @@ def is_omni(model_id: str) -> bool:
 
 
 def studio_model_ids(current: str = "") -> list[str]:
-    """Model ids for the model chip: default Omni first, then the Veo models.
+    """Model ids for the model chip, in the pickers' order (audit M1): the
+    default first, then the strongest and newest (services/studio_options).
 
     Veo is listed only when ``SHOW_VEO_MODELS`` is on. Older Omni previews stay
     out of the list, but a preview or Veo model reached through a deep link
     (``?veo_model=``) is kept so the chip can show it.
     """
-    ids = [DEFAULT_OMNI_VERSION_ID]
+    try:
+        from services.studio_options import model_choices
+
+        ids = [m.value for m in model_choices("video")[0]]
+    except Exception:  # pylint: disable=broad-except
+        ids = []
+    if not ids:
+        ids = [DEFAULT_OMNI_VERSION_ID]
+        ids += [m.version_id for m in visible_veo_models() if m.version_id not in ids]
     if DEFAULT_STUDIO_MODEL_ID not in ids:
-        ids.append(DEFAULT_STUDIO_MODEL_ID)
-    ids += [m.version_id for m in visible_veo_models() if m.version_id not in ids]
+        ids.insert(0, DEFAULT_STUDIO_MODEL_ID)
     if (
         current
         and current not in ids

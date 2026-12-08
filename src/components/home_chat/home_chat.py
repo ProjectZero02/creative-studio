@@ -163,6 +163,7 @@ _STRINGS = {
     "thinking": ("home.chat.thinking", "Thinking"),
     "making": ("home.chat.making", "Making…"),
     "ready": ("home.chat.ready", "Ready"),
+    "sample": ("home.chat.sample", "Test Mode: sample result"),
     "failed": ("home.chat.failed", "Failed"),
     "download": ("home.chat.download", "Download"),
     "edit": ("home.chat.edit", "Edit"),
@@ -185,9 +186,13 @@ _STRINGS = {
     ),
     "error": ("home.chat.error", "Something went wrong. Please try again."),
     "lost": ("home.chat.lost", "This job was lost. Please try again."),
+    "notify_ready": ("home.chat.notify_ready", "{name} is ready"),
+    "notify_failed": ("home.chat.notify_failed", "{name} could not be made"),
     "thread": ("home.chat.thread", "Conversation"),
     "auto": ("home.chat.auto", "Auto"),
     "auto_tip": ("home.chat.auto_tip", "The chat picks what to make"),
+    "model_new": ("studio.model.new", "NEW"),
+    "model_recommended": ("studio.model.recommended", "Recommended"),
     "settings": ("home.chat.settings", "Settings"),
     "need_prompt": ("home.chat.need_prompt", "Write what to make first."),
     "film_steps": ("home.chat.film_steps", "Film steps"),
@@ -290,9 +295,11 @@ def _inputs() -> dict:
 def _options() -> dict:
     """The type controls (services/studio_options.py); {} if they can't load."""
     try:
-        from services.studio_options import all_fields
+        from services.studio_options import all_fields, for_owner
+        from state.state import AppState
 
-        return all_fields()
+        with for_owner(me.state(AppState).user_email):
+            return all_fields()
     except Exception:  # pylint: disable=broad-except
         logging.getLogger(__name__).exception("Home: type controls unavailable")
         return {}

@@ -71,6 +71,7 @@ class SetupHandlers:
     on_script_blur: Callable
     on_duration_live: Callable
     on_duration_blur: Callable
+    on_duration_select: Callable
     on_pacing: Callable
     on_shots: Callable
     on_speech: Callable
@@ -456,20 +457,19 @@ def render_setup(
                     )
                 h.render_auto_note()
 
-            story_idea_watch(
-                on_idea=h.on_duration_live,
-                selector=".ss-duration-field",
-                delay_ms=300,
-                key="ss-duration-watch",
-            )
             with me.box(classes="ss-fields"):
                 with me.box(classes="ss-duration-field"):
-                    me.input(
+                    # A fixed list (audit S8); a length in a typed idea still
+                    # counts, see film_seconds.
+                    me.select(
                         label="Duration",
-                        value=s.duration_text,
+                        options=[
+                            me.SelectOption(label=value or "Auto", value=value or "auto")
+                            for value, _secs in story_director.DURATION_CHOICES
+                        ],
+                        value=story_director.duration_choice(s.duration_text) or "auto",
                         appearance="outline",
-                        placeholder="Auto",
-                        on_blur=h.on_duration_blur,
+                        on_selection_change=h.on_duration_select,
                         style=me.Style(width="100%"),
                         key="ss-duration",
                     )

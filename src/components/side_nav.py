@@ -17,7 +17,7 @@ from typing import Optional
 
 import mesop as me
 
-from common import app_settings
+from common import demos
 from common.i18n import current_lang, is_rtl, route_key, t, tr
 from components.chat_nav.chat_nav import chat_nav
 from components.styles import SIDENAV_MAX_WIDTH, SIDENAV_MIN_WIDTH
@@ -134,12 +134,12 @@ def sidenav(current_page: Optional[str]):
     opened = app_state.sidenav_open
 
     # align "menu" pages (My brand, Usage) live in the avatar menu and Settings.
-    # The industry demos (group "workflows") show only when an admin turns on
-    # "Show demos" in Settings (common/app_settings.py).
+    # The industry demos (group "workflows") show only to an admin who turned
+    # them on for themself in Settings (common/demos.py).
     # The studios (group "foundation") leave the menu: Home's chat and type
     # tiles reach them, and their links still work. Home and Library are drawn
     # by <gm-chat-nav> (New chat, Library, Projects, Recents).
-    show_demos = bool(app_settings.get("show_demos"))
+    show_demos = demos.visible(app_state.user_email)
     pages = [
         p
         for p in get_welcome_page_config()
@@ -280,7 +280,9 @@ def _item_style(active: bool, minimized: bool) -> me.Style:  # pylint: disable=u
         padding=me.Padding.symmetric(horizontal=10),
         border_radius=ITEM_SIZE // 2,
         justify_content="flex-start",
-        background=("var(--gm-active-nav)" if active else "transparent"),
+        # No inline fill when inactive: an inline "transparent" beat the
+        # stylesheet's hover fill (studio.src.css .gm-nav ...:hover).
+        background="var(--gm-active-nav)" if active else None,
         color=me.theme_var("on-surface"),
         font_weight=600 if active else 400,
         margin=me.Margin(bottom=2),

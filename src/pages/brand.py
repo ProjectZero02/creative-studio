@@ -11,11 +11,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Brands page (/brand): a list of the person's brands and an editor.
+"""Brands page (/brand): a grid of the person's brands, and an editor.
 
-Each brand has a name, colours, tone of voice and a logo. One is the
-default. Saved with common/brand_kit.py. Story Studio picks a brand in
-Setup; Image Studio and Home chat use the default brand.
+Works like the Library: the page opens on a grid of brand cards (or an
+empty state), and a card or "Add brand" opens the editor full width with
+Save and Cancel at the bottom. Each brand has a name, colours, tone of voice
+and a logo; one is the default. Saved with common/brand_kit.py.
 """
 
 from __future__ import annotations
@@ -31,7 +32,9 @@ from common import brand_kit
 from common.i18n import tx
 from common.storage import store_to_gcs
 from common.utils import create_display_url
+from components.color_picker.color_picker import color_picker, picked_value
 from components.header import header
+from components.icon_action.icon_action import clicked_value, icon_action
 from components.page_scaffold import page_frame, page_scaffold
 from state.state import AppState
 
@@ -58,13 +61,16 @@ def _label(text: str, cls: str) -> None:
 @me.stateclass
 class BrandState:
     brands_json: str = "[]"
-    editing: str = ""  # brand id being edited, NEW, or "" (list only)
+    editing: str = ""  # brand id being edited, NEW, or "" (the grid)
     kit_json: str = ""  # the editor's draft
     loaded: bool = False
     saved: bool = False
     error: str = ""
     confirm_delete: str = ""
     form_key: int = 0  # re-mounts the inputs after a load
+    logo_colors_json: str = "[]"  # swatches from the logo, for the picker
+    website: str = ""  # "From website" on Add brand
+    importing: bool = False
 
 
 def _owner() -> str:
@@ -92,10 +98,35 @@ def _refresh(s: BrandState) -> None:
     s.brands_json = json.dumps(brand_kit.list_brands(_owner()))
 
 
+def _logo_bytes(uri: str) -> bytes:
+    if uri.startswith("local://"):
+        from services.story_service import local_path
+
+        with open(local_path(uri), "rb") as f:
+            return f.read()
+    if uri.startswith("gs://"):
+        from common.storage import download_from_gcs
+
+        return download_from_gcs(uri)
+    return b""
+
+
+def _swatches(uri: str, data: bytes = b"") -> str:
+    """The logo's main colours as JSON, for the picker ("[]" on any failure)."""
+    if not uri and not data:
+        return "[]"
+    try:
+        return json.dumps(brand_kit.logo_colors(data or _logo_bytes(uri)))
+    except Exception:  # pylint: disable=broad-except
+        logger.info("Brands: could not read logo colours", exc_info=True)
+        return "[]"
+
+
 def _open(s: BrandState, brand_id: str) -> None:
     brand = next((b for b in _brands(s) if b["id"] == brand_id), None)
     s.editing = brand["id"] if brand else NEW
     s.kit_json = json.dumps(brand_kit.clean(brand))
+    s.logo_colors_json = _swatches(brand["logo_uri"] if brand else "")
     s.saved = False
     s.error = ""
     s.confirm_delete = ""
@@ -111,11 +142,20 @@ def on_load(e: me.LoadEvent):  # pylint: disable=unused-argument
         _open(s, "")
     elif wanted and any(b["id"] == wanted for b in rows):
         _open(s, wanted)
-    elif rows and not s.editing:
-        _open(s, rows[0]["id"])
-    elif not rows:
-        _open(s, "")
+    else:
+        _close(s)
     s.loaded = True
+
+
+def _close(s: BrandState) -> None:
+    """Back to the grid; the draft is dropped."""
+    s.editing = ""
+    s.kit_json = ""
+    s.error = ""
+    s.confirm_delete = ""
+    s.logo_colors_json = "[]"
+    s.website = ""
+    s.importing = False
 
 
 def on_pick(e: me.ClickEvent):
@@ -124,6 +164,12 @@ def on_pick(e: me.ClickEvent):
 
 def on_new(e: me.ClickEvent):  # pylint: disable=unused-argument
     _open(me.state(BrandState), "")
+
+
+def on_cancel(e: me.ClickEvent):  # pylint: disable=unused-argument
+    s = me.state(BrandState)
+    _close(s)
+    s.saved = False
 
 
 def on_make_default(e: me.ClickEvent):
@@ -144,10 +190,9 @@ def on_cancel_delete(e: me.ClickEvent):  # pylint: disable=unused-argument
 def on_delete(e: me.ClickEvent):  # pylint: disable=unused-argument
     s = me.state(BrandState)
     brand_kit.delete_brand(_owner(), s.confirm_delete)
-    s.confirm_delete = ""
     _refresh(s)
-    rows = _brands(s)
-    _open(s, rows[0]["id"] if rows else "")
+    _close(s)
+    s.saved = False
 
 
 def on_name(e: me.InputBlurEvent):
@@ -171,21 +216,23 @@ def on_color(e: me.InputBlurEvent):
     _set(s, {**kit, "colors": colors})
 
 
-def on_add_color(e: me.ClickEvent):  # pylint: disable=unused-argument
+def on_pick_color(e: me.WebEvent):
+    """The picker's Add: only now is the colour added (up to MAX_COLORS)."""
     s = me.state(BrandState)
     kit = _kit(s)
-    if len(kit["colors"]) < brand_kit.MAX_COLORS:
-        for c in ("#1a73e8", "#202124", "#fbbc04", "#34a853", "#ea4335", "#9aa0a6"):
-            if c not in kit["colors"]:
-                _set(s, {**kit, "colors": [*kit["colors"], c]})
-                break
+    value = brand_kit.clean_color(picked_value(e))
+    if value and value not in kit["colors"] and len(kit["colors"]) < brand_kit.MAX_COLORS:
+        _set(s, {**kit, "colors": [*kit["colors"], value]})
     s.form_key += 1
 
 
-def on_remove_color(e: me.ClickEvent):
+def on_remove_color(e: me.WebEvent):
     s = me.state(BrandState)
     kit = _kit(s)
-    index = int(e.key.rsplit("-", 1)[-1])
+    try:
+        index = int(clicked_value(e))
+    except ValueError:
+        return
     colors = [c for i, c in enumerate(kit["colors"]) if i != index]
     _set(s, {**kit, "colors": colors})
     s.form_key += 1
@@ -211,27 +258,82 @@ def on_logo(e: me.UploadEvent):
     if len(data) > 5 * 1024 * 1024:
         s.error = "The logo is over 5 MB. Use a smaller file."
         return
-    ext = {"image/png": "png", "image/webp": "webp", "image/jpeg": "jpg"}[f.mime_type]
     try:
-        from services.story_service import get_backend, is_mock_mode
-
-        if is_mock_mode():
-            uri = get_backend().save_upload(data, f.mime_type)
-        else:
-            uri = store_to_gcs(
-                "brand_kits", f"logo_{uuid.uuid4().hex[:12]}.{ext}", f.mime_type, data
-            )
+        uri = _store_logo(data, f.mime_type)
     except Exception as exc:
         logger.exception("Brands: logo upload failed")
         s.error = f"Could not upload the logo: {str(exc)[:160]}"
         return
     s.error = ""
     _set(s, {**_kit(s), "logo_uri": uri})
+    s.logo_colors_json = _swatches(uri, data)
+
+
+def _store_logo(data: bytes, mime_type: str) -> str:
+    """Store a logo file: a local file in demo mode, else Cloud Storage."""
+    from services.story_service import get_backend, is_mock_mode
+
+    if is_mock_mode():
+        return get_backend().save_upload(data, mime_type)
+    ext = {"image/png": "png", "image/webp": "webp", "image/jpeg": "jpg"}[mime_type]
+    return store_to_gcs("brand_kits", f"logo_{uuid.uuid4().hex[:12]}.{ext}", mime_type, data)
 
 
 def on_remove_logo(e: me.ClickEvent):  # pylint: disable=unused-argument
     s = me.state(BrandState)
     _set(s, {**_kit(s), "logo_uri": ""})
+    s.logo_colors_json = "[]"
+
+
+def on_website(e: me.InputBlurEvent):
+    me.state(BrandState).website = e.value
+
+
+def on_website_enter(e: me.InputEnterEvent):
+    me.state(BrandState).website = e.value
+    yield from _import_website()
+
+
+def on_import(e: me.ClickEvent):  # pylint: disable=unused-argument
+    yield from _import_website()
+
+
+def _import_website():
+    """Fill the editor from a company website (nothing is saved)."""
+    from common.mock_generation import mock_enabled
+    from models.brand_from_url import BrandImportError, brand_from_url
+
+    s = me.state(BrandState)
+    if not s.website.strip() or s.importing:
+        return
+    s.importing = True
+    s.error = ""
+    yield
+    try:
+        draft = brand_from_url(s.website, use_model=not mock_enabled())
+        logo_uri = _store_logo(draft["logo_png"], "image/png") if draft["logo_png"] else ""
+    except BrandImportError as exc:
+        s.error = str(exc)
+    except Exception:  # pylint: disable=broad-except
+        logger.exception("Brands: website import failed")
+        s.error = "Could not read that website. Try again."
+    else:
+        kit = _kit(s)
+        _set(
+            s,
+            {
+                **kit,
+                "name": draft["name"] or kit["name"],
+                "colors": draft["colors"] or kit["colors"],
+                "tone": draft["tone"] or kit["tone"],
+                "logo_uri": logo_uri or kit["logo_uri"],
+            },
+        )
+        if logo_uri:
+            s.logo_colors_json = json.dumps(draft["logo_colors"])
+        s.form_key += 1
+    s.importing = False
+    yield
 
 
 def on_save(e: me.ClickEvent):  # pylint: disable=unused-argument
@@ -249,10 +351,8 @@ def on_save(e: me.ClickEvent):  # pylint: disable=unused-argument
         s.error = f"Could not save: {str(exc)[:160]}"
         return
     _refresh(s)
-    s.editing = brand["id"]
-    s.kit_json = json.dumps(brand_kit.clean(brand))
-    s.error = ""
-    s.saved = True
+    _close(s)
+    s.saved = bool(brand)
 
 
 def _media_url(uri: str) -> str:
@@ -269,18 +369,18 @@ def page():
         brand_content()
 
 
-def _brand_card(brand: dict, on: bool) -> None:
+def _brand_tile(brand: dict) -> None:
     with me.box(
-        classes="gm-brand-card" + (" is-on" if on else ""),
+        classes="gm-brand-tile",
         on_click=on_pick,
         key=f"brandpick-{brand['id']}",
     ):
-        with me.box(classes="gm-brand-card-logo"):
+        with me.box(classes="gm-brand-tile-logo"):
             if brand["logo_uri"]:
                 me.image(src=_media_url(brand["logo_uri"]), alt="")
             else:
                 me.icon("palette")
-        with me.box(classes="gm-brand-card-text"):
+        with me.box(classes="gm-brand-tile-text"):
             _label(brand_kit.label(brand), "gm-brand-card-name")
             with me.box(classes="gm-brand-dots"):
                 for c in brand["colors"]:
@@ -289,10 +389,33 @@ def _brand_card(brand: dict, on: bool) -> None:
                     _label("Default", "gm-brand-default")
 
 
+def _grid(s: BrandState, rows: list[dict]) -> None:
+    if not rows:
+        with me.box(classes="gm-empty gm-brand-empty"):
+            with me.box(classes="gm-empty-icon"):
+                me.icon("palette")
+            _label("No brands yet", "gm-brand-empty-title")
+            _label(
+                "Add a logo, colours and tone to use on images, videos and films.",
+                "gm-brand-hint",
+            )
+            with me.box(classes="gm-brand-actions"):
+                me.button(
+                    "Add brand", type="flat", color="primary", on_click=on_new, key="brand-new"
+                )
+        return
+    with me.box(classes="gm-brand-bar"):
+        me.button("Add brand", type="flat", color="primary", on_click=on_new, key="brand-new")
+        if s.saved:
+            _label("Saved.", "gm-brand-hint")
+    with me.box(classes="gm-brand-grid"):
+        for b in rows:
+            _brand_tile(b)
+
+
 def brand_content(embedded: bool = False):
     """The Brands body; `embedded` drops the frame and title (Settings)."""
     s = me.state(BrandState)
-    kit = _kit(s)
     rows = _brands(s)
     frame = nullcontext() if embedded else page_frame()
     with frame:  # pylint: disable=not-context-manager
@@ -300,25 +423,16 @@ def brand_content(embedded: bool = False):
             header(
                 "Brands",
                 "palette",
-                description="Logos, colours and tone, applied to films and images.",
+                description="Logos, colours and tone for images, videos, films and demos.",
             )
         if not s.loaded:
             me.progress_spinner()
             return
         with me.box(classes="gm-brand-page"):
-            with me.box(classes="gm-brand-list"):
-                for b in rows:
-                    _brand_card(b, b["id"] == s.editing)
-                with me.box(
-                    classes="gm-brand-card gm-brand-new"
-                    + (" is-on" if s.editing == NEW else ""),
-                    on_click=on_new,
-                    key="brand-new",
-                ):
-                    with me.box(classes="gm-brand-card-logo"):
-                        me.icon("add")
-                    _label("New brand", "gm-brand-card-name")
-            _editor(s, kit, rows)
+            if s.editing:
+                _editor(s, _kit(s), rows)
+            else:
+                _grid(s, rows)
 
 
 def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
@@ -355,6 +469,27 @@ def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
                     me.button(
                         "Cancel", on_click=on_cancel_delete, key="brand-delete-no"
                     )
+            if current is None:
+                with me.box(classes="gm-brand-web"):
+                    me.input(
+                        label="From website",
+                        type="url",
+                        value=s.website,
+                        placeholder="example.com",
+                        on_blur=on_website,
+                        on_enter=on_website_enter,
+                        appearance="outline",
+                        disabled=s.importing,
+                        key=f"brand-web-{s.form_key}",
+                    )
+                    me.button(
+                        "Filling in..." if s.importing else "Fill in",
+                        on_click=on_import,
+                        disabled=s.importing,
+                        key="brand-web-go",
+                    )
+                if s.importing:
+                    me.progress_bar(mode="indeterminate")
             me.input(
                 label="Brand name",
                 value=kit["name"],
@@ -388,12 +523,17 @@ def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
                                 key=f"brand-color-{s.form_key}-{i}",
                             )
                         _label(color, "gm-brand-hex")
-                        me.button(
-                            "Remove", on_click=on_remove_color, key=f"brand-rm-{i}"
+                        icon_action(
+                            label="Remove colour",
+                            on_click=on_remove_color,
+                            value=str(i),
+                            key=f"brand-rm-{s.form_key}-{i}",
                         )
                 if len(kit["colors"]) < brand_kit.MAX_COLORS:
-                    me.button(
-                        "Add colour", on_click=on_add_color, key="brand-add-color"
+                    color_picker(
+                        on_pick=on_pick_color,
+                        swatches=json.loads(s.logo_colors_json or "[]"),
+                        key=f"brand-add-color-{s.form_key}",
                     )
         with me.box(classes="gm-usage-card"):
             _label("Logo", "gm-usage-title")
@@ -435,18 +575,17 @@ def _editor(s: BrandState, kit: dict, rows: list[dict]) -> None:
                 )
         if s.error:
             me.text(s.error, style=me.Style(color=me.theme_var("error")))
-        with me.box(classes="gm-brand-actions"):
-            me.button(
-                "Save brand",
-                type="flat",
-                color="primary",
-                on_click=on_save,
-                key="brand-save",
-            )
-            if s.saved:
-                _label("Saved.", "gm-brand-hint")
         line = brand_kit.prompt_line(kit)
         if line:
             with me.box(classes="gm-usage-card"):
                 _label("Added to prompts", "gm-usage-title")
                 _label(line, "gm-brand-hint")
+        with me.box(classes="gm-brand-actions"):
+            me.button(
+                "Save",
+                type="flat",
+                color="primary",
+                on_click=on_save,
+                key="brand-save",
+            )
+            me.button("Cancel", on_click=on_cancel, key="brand-cancel")

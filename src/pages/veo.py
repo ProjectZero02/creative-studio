@@ -25,10 +25,9 @@ import mesop as me
 from common.analytics import log_ui_click, track_click
 from common.auto_enhance import enhance_on_send, setting_on, wanted
 from common.error_handling import AsyncVeoPollingFailedError, GenerationError
-from common import prompt_settings, usage
+from common import brand_kit, prompt_settings, usage
 from common.i18n import t, tr, tx
 from common.metadata import (
-    MediaItem,
     add_media_item_to_firestore,
     get_media_item_by_id,
 )
@@ -43,6 +42,7 @@ from common.mock_generation import fake_wait, mock_enabled, sample_video
 from common.prompt_prefill import prefill_prompt, take_autostart
 from common.studio_history import has_cached_owner_rows, hydrate_studio_history
 from common.prompt_settings import SettingLimits
+from components import brand_picker
 from components.studio_chips import change_value, chip_menu, chip_options
 from components.composer.composer import composer
 from components.dialog import dialog, dialog_actions
@@ -98,6 +98,7 @@ from models.omni import find_missing_required_media, generate_omni_video
 from models.requests import OmniVideoGenerationRequest
 from models.veo import APIReferenceImage, VideoGenerationRequest, generate_video
 from pages.omni import resolve_image_path_param
+from services.omni_library import omni_media_item
 from state.state import AppState
 from state.veo_state import PageState
 
@@ -548,6 +549,9 @@ def _model_hint(model_id: str) -> str:
 
 def _veo_chips(state: PageState):
     """Setting chips in the composer row, driven by the selected model."""
+    from services.studio_options import model_hints, with_badge
+
+    badges = model_hints("video")  # "Recommended", "2× cost" (audit M1)
     lim = limits(state.veo_model, state.veo_mode)
     if not lim:
         return
@@ -557,7 +561,7 @@ def _veo_chips(state: PageState):
         icon="model",
         value=state.veo_model,
         options=chip_options(
-            (m, model_display_name(m), _model_hint(m))
+            (m, model_display_name(m), with_badge(badges.get(m, ""), _model_hint(m)))
             for m in studio_model_ids(state.veo_model)
         ),
         on_change=on_chip_veo_model,
@@ -605,6 +609,7 @@ def _veo_chips(state: PageState):
             ),
             on_change=on_chip_veo_count,
         )
+    _brand_chips(state)
     if is_omni(state.veo_model):
         # Omni has no audio setting but always makes sound: say so on a chip
         # that can't be switched off, so "with sound" isn't left a mystery.
@@ -738,6 +743,47 @@ def on_chip_veo_count(e: me.WebEvent):
     """Number-of-videos chip."""
     me.state(PageState).video_count = int(change_value(e) or 1)
     yield
+
+
+def _brand_chips(state: PageState) -> None:
+    """Brand picker, and a Logo chip when the picked brand has a logo."""
+    owner = me.state(AppState).user_email
+    brand_picker.brand_chip(
+        key="veo_chip_brand", owner=owner, choice=state.brand_id, on_change=on_chip_veo_brand
+    )
+    brand = brand_picker.resolve(owner, state.brand_id)
+    if brand and brand.get("logo_uri"):
+        chip_menu(
+            key="veo_chip_logo",
+            label="Draw the brand logo on the video",
+            icon="logo",
+            kind="toggle",
+            value="Logo",
+            checked=state.brand_logo,
+            on_change=on_chip_veo_logo,
+        )
+
+
+def on_chip_veo_brand(e: me.WebEvent):
+    me.state(PageState).brand_id = change_value(e)
+    yield
+
+
+def on_chip_veo_logo(e: me.WebEvent):
+    me.state(PageState).brand_logo = change_value(e) == "true"
+    yield
+
+
+def _with_logo(state: PageState, owner: str, uris: list[str]) -> list[str]:
+    """The clips with the brand logo drawn on, when the Logo chip is on."""
+    if not state.brand_logo:
+        return uris
+    brand = brand_picker.resolve(owner, state.brand_id)
+    if not brand or not brand.get("logo_uri"):
+        return uris
+    from services.brand_video import burn_logo
+
+    return [burn_logo(uri, brand) for uri in uris]
 
 
 def on_chip_veo_audio(e: me.WebEvent):
@@ -953,7 +999,10 @@ def on_click_extend_video(e: me.ClickEvent):
 
     # --- Prepare Request Data ---
     request = VideoGenerationRequest(
-        prompt=state.veo_prompt_input,
+        prompt=brand_kit.apply(
+            state.veo_prompt_input,
+            brand_picker.resolve(app_state.user_email, state.brand_id),
+        ),
         negative_prompt=state.negative_prompt,
         model_version_id=state.veo_model,
         aspect_ratio=state.aspect_ratio,
@@ -1122,6 +1171,10 @@ def on_click_veo(e: me.ClickEvent):  # pylint: disable=unused-argument
 
     # Settings typed in the prompt ("16:9", "8 seconds") move the chips.
     send_prompt = _apply_typed_settings(state)
+    if send_prompt:
+        send_prompt = brand_kit.apply(
+            send_prompt, brand_picker.resolve(app_state.user_email, state.brand_id)
+        )
 
     # --- Reset State for New Generation ---
     state.is_loading = True
@@ -1408,18 +1461,14 @@ def _generate_with_omni(
     model_config = get_omni_model_config(state.veo_model)
     try:
         add_media_item_to_firestore(
-            MediaItem(
-                gcs_uris=[gcs_uri],
+            omni_media_item(
+                request,
+                gcs_uri,
+                app_state.user_email,
+                model_name=model_config.model_name if model_config else state.veo_model,
+                generation_time=time.time() - start_time,
                 prompt=prompt
                 or f"{STUDIO_MODE_LABELS.get(state.veo_mode)} to {state.resolution}",
-                mime_type="video/mp4",
-                aspect=state.aspect_ratio,
-                resolution=state.resolution,
-                duration=float(state.video_length)
-                if state.veo_mode not in VIDEO_INPUT_MODES
-                else None,
-                user_email=app_state.user_email,
-                model=model_config.model_name if model_config else state.veo_model,
                 mode=state.veo_mode,
                 comment=f"Generated via Gemini Omni mode: {omni_mode(state.veo_mode)}",
             )
@@ -1428,8 +1477,8 @@ def _generate_with_omni(
         # The clip is already in GCS; show it even if the library write fails.
         print(f"Could not save the Omni result to the library: {ex}")
 
-    state.result_gcs_uris = [gcs_uri]
-    state.result_display_urls = [create_display_url(gcs_uri)]
+    state.result_gcs_uris = _with_logo(state, app_state.user_email, [gcs_uri])
+    state.result_display_urls = [create_display_url(u) for u in state.result_gcs_uris]
     state.selected_video_url = state.result_display_urls[0]
     state.timing = f"Generation time: {round(time.time() - start_time)} seconds"
     _remember_results(state, prompt)
@@ -1499,6 +1548,7 @@ def _run_veo_job(
                 # If only one URI is returned but we expected a list, handle it.
                 if not state.result_gcs_uris and item.gcsuri:
                     state.result_gcs_uris = [item.gcsuri]
+                state.result_gcs_uris = _with_logo(state, user_email, state.result_gcs_uris)
 
                 state.result_display_urls = [
                     create_display_url(uri) for uri in state.result_gcs_uris

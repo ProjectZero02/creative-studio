@@ -58,6 +58,9 @@ const KIND_ICON = {
   film: ['M3.75 9.75h16.5v8a2.5 2.5 0 0 1-2.5 2.5H6.25a2.5 2.5 0 0 1-2.5-2.5z',
     'M3.9 9.6 3.4 7.4a2.5 2.5 0 0 1 1.85-3l10.5-2.5a2.5 2.5 0 0 1 3 1.85l.5 2.2z', 'm8.3 4.3 2.7 3.6', 'm13.6 3.05 2.7 3.6'],
 };
+// How long "Chat deleted · Undo" stays before the delete is sent.
+const UNDO_MS = 5000;
+
 const ICON = {
   newchat: ['M11.5 4.25H6.75a2.5 2.5 0 0 0-2.5 2.5v10.5a2.5 2.5 0 0 0 2.5 2.5h10.5a2.5 2.5 0 0 0 2.5-2.5V12.5',
     'M17.4 3.85a1.9 1.9 0 0 1 2.7 2.7l-7.6 7.6-3.5.8.8-3.5z'],
@@ -117,10 +120,12 @@ class GmChatNav extends LitElement {
     _projects: { state: true },
     _filter: { state: true },
     _openProjects: { state: true },
-    _menu: { state: true }, // {kind: 'chat'|'project', id, x, y}
+    _menu: { state: true }, // {kind: 'chat'|'project', id, anchor: DOMRect, x, y}
+    _sub: { state: true }, // the "Move to project" submenu: {x, y} or null
     _renaming: { state: true }, // {kind, id}
     _adding: { state: true }, // typing a new project name
-    _confirm: { state: true }, // id waiting for a second Delete click
+    _confirm: { state: true }, // project id waiting for a second Delete click (it still has chats)
+    _gone: { state: true }, // a chat just deleted, shown with Undo: {chat, timer}
     _active: { state: true },
     _activeProject: { state: true },
     _shared: { state: true }, // {chats, projects} others shared with me
@@ -138,9 +143,11 @@ class GmChatNav extends LitElement {
     this._projects = [];
     this._filter = '';
     this._menu = null;
+    this._sub = null;
     this._renaming = null;
     this._adding = false;
     this._confirm = '';
+    this._gone = null;
     this._active = '';
     this._activeProject = '';
     this._shared = { chats: [], projects: [] };
@@ -155,7 +162,16 @@ class GmChatNav extends LitElement {
     this._onActive = (e) => { this._active = (e.detail && e.detail.id) || ''; };
     this._kind = window.gmKind || '';
     this._onKind = (e) => { this._kind = (e.detail && e.detail.kind) || ''; this.requestUpdate(); };
-    this._onDocClick = (e) => { if (this._menu && !e.composedPath().includes(this)) this._menu = null; };
+    this._onDocClick = (e) => { if (this._menu && !e.composedPath().includes(this)) this._closeMenu(); };
+    // The menu floats over the page (position: fixed): a scroll or resize
+    // would leave it behind its row, so it closes instead.
+    this._onViewport = (e) => {
+      if (!this._menu) return;
+      if (e && e.type === 'scroll' && e.composedPath().some((n) => n.classList && n.classList.contains('menu'))) return;
+      this._closeMenu();
+    };
+    // Leaving the page finishes a delete that is waiting on its Undo.
+    this._onLeave = () => this._flushDelete(true);
   }
 
   get _s() {
@@ -169,6 +185,9 @@ class GmChatNav extends LitElement {
     window.addEventListener('gm-active-project', this._onActiveProject);
     window.addEventListener('gm-kind-changed', this._onKind);
     document.addEventListener('click', this._onDocClick);
+    window.addEventListener('scroll', this._onViewport, true);
+    window.addEventListener('resize', this._onViewport);
+    window.addEventListener('pagehide', this._onLeave);
     try {
       const url = new URL(window.location.href);
       this._activeProject = url.pathname === '/project' ? (url.searchParams.get('id') || window.gmActiveProject || '') : '';
@@ -188,7 +207,11 @@ class GmChatNav extends LitElement {
     window.removeEventListener('gm-active-project', this._onActiveProject);
     window.removeEventListener('gm-kind-changed', this._onKind);
     document.removeEventListener('click', this._onDocClick);
+    window.removeEventListener('scroll', this._onViewport, true);
+    window.removeEventListener('resize', this._onViewport);
+    window.removeEventListener('pagehide', this._onLeave);
     this._navObserver?.disconnect();
+    this._flushDelete(true);
   }
 
   _syncOpen() {
@@ -211,7 +234,9 @@ class GmChatNav extends LitElement {
   async _load() {
     try {
       const [c, p] = await Promise.all([api('GET', '/api/chats'), api('GET', '/api/projects')]);
-      this._chats = c.chats || [];
+      // A chat waiting on its Undo stays out of the list until it is gone.
+      const gone = this._gone && this._gone.chat.id;
+      this._chats = (c.chats || []).filter((x) => x.id !== gone);
       this._projects = p.projects || [];
     } catch (_) { /* signed out or offline: keep what we have */ }
     try {
@@ -245,13 +270,13 @@ class GmChatNav extends LitElement {
   }
 
   _newChat(projectId = '') {
-    this._menu = null;
+    this._closeMenu();
     if (this._home()) window.dispatchEvent(new CustomEvent('gm-new-chat', { detail: { project_id: projectId } }));
     else this._go('/home', projectId ? { new: '1', project: projectId } : { new: '1' });
   }
 
   _pickKind(kind) {
-    this._menu = null;
+    this._closeMenu();
     // Film has its own screen. Open it directly: going through
     // /home?mode=film drew the home page for a second and then jumped on.
     if (kind === 'film' && !this._home()) {
@@ -269,7 +294,7 @@ class GmChatNav extends LitElement {
   }
 
   _openProject(id) {
-    this._menu = null;
+    this._closeMenu();
     this._activeProject = id;
     this._active = '';
     this._go('/project', { id });
@@ -290,20 +315,59 @@ class GmChatNav extends LitElement {
     } catch (_) { this._load(); }
   }
 
+  /**
+   * One click deletes. A chat leaves the list at once and a short "Chat
+   * deleted · Undo" note shows; the server delete runs when the note goes
+   * (or the page closes), so Undo just puts it back. A project that still
+   * holds chats asks once more ("Delete? Chats stay").
+   */
   async _delete(kind, id) {
-    if (this._confirm !== id) { this._confirm = id; return; }
-    this._confirm = '';
-    this._menu = null;
-    try {
-      await api('DELETE', kind === 'chat' ? `/api/chats/${id}` : `/api/projects/${id}`);
-      if (kind === 'chat' && id === this._active) this._newChat();
-      if (kind === 'project' && id === this._activeProject) { this._activeProject = ''; this._go('/home'); }
-      this._changed();
-    } catch (_) { this._load(); }
+    if (kind === 'project') {
+      const full = this._chats.some((c) => c.project_id === id);
+      if (full && this._confirm !== id) { this._confirm = id; return; }
+      this._confirm = '';
+      this._closeMenu();
+      try {
+        await api('DELETE', `/api/projects/${id}`);
+        if (id === this._activeProject) { this._activeProject = ''; this._go('/home'); }
+        this._changed();
+      } catch (_) { this._load(); }
+      return;
+    }
+    this._closeMenu();
+    const chat = this._chats.find((c) => c.id === id);
+    if (!chat) return;
+    this._flushDelete(); // one waiting delete at a time
+    this._chats = this._chats.filter((c) => c.id !== id);
+    if (id === this._active) this._newChat();
+    this._gone = { chat, timer: setTimeout(() => this._flushDelete(), UNDO_MS) };
+  }
+
+  /** Bring back the chat that was just deleted. */
+  _undoDelete() {
+    const g = this._gone;
+    if (!g) return;
+    clearTimeout(g.timer);
+    this._gone = null;
+    if (!this._chats.some((c) => c.id === g.chat.id)) this._chats = [...this._chats, g.chat];
+  }
+
+  /** Send the waiting delete now (`leaving`: the page is going, so it must outlive it). */
+  async _flushDelete(leaving = false) {
+    const g = this._gone;
+    if (!g) return;
+    clearTimeout(g.timer);
+    this._gone = null;
+    const url = `/api/chats/${g.chat.id}`;
+    if (leaving) {
+      try { fetch(url, { method: 'DELETE', credentials: 'same-origin', keepalive: true }); } catch (_) { /* best effort */ }
+      return;
+    }
+    try { await api('DELETE', url); this._changed(); } catch (_) { this._load(); }
   }
 
   async _patchChat(id, patch) {
-    this._menu = null;
+    this._closeMenu();
     try { await api('PATCH', `/api/chats/${id}`, patch); this._changed(); } catch (_) { this._load(); }
   }
 
@@ -424,13 +488,100 @@ class GmChatNav extends LitElement {
     try { localStorage.setItem(OPEN_KEY, JSON.stringify([...next])); } catch (_) { /* ignore */ }
   }
 
+  _closeMenu() {
+    this._menu = null;
+    this._sub = null;
+  }
+
+  /**
+   * Open a row's "…" menu. It floats over the page (position: fixed, in
+   * viewport coordinates), so the scrolling side menu never clips it: it
+   * opens under the row, or above it when there is no room below.
+   */
   _openMenu(e, kind, id) {
     e.stopPropagation();
     this._confirm = '';
+    this._sub = null;
     if (this._menu && this._menu.id === id) { this._menu = null; return; }
-    const box = e.currentTarget.getBoundingClientRect();
-    const host = this.getBoundingClientRect();
-    this._menu = { kind, id, top: box.bottom - host.top + 4 };
+    const anchor = e.currentTarget.getBoundingClientRect();
+    this._menu = { kind, id, anchor, x: -9999, y: -9999 };
+    this.updateComplete.then(() => {
+      this._placeMenu();
+      this.renderRoot.querySelector('.menu button')?.focus({ preventScroll: true });
+    });
+  }
+
+  _rtl() { return getComputedStyle(this).direction === 'rtl'; }
+
+  /** Put the open menu next to its row, inside the window. */
+  _placeMenu() {
+    const m = this._menu;
+    const el = this.renderRoot.querySelector('.menu');
+    if (!m || !el) return;
+    const a = m.anchor;
+    const { width: w, height: h } = el.getBoundingClientRect();
+    const below = a.bottom + 4;
+    const y = below + h > window.innerHeight - 8 ? Math.max(8, a.top - h - 4) : below;
+    // Lined up with the row's end ("…" button), like before.
+    const x0 = this._rtl() ? a.left : a.right - w;
+    const x = Math.min(Math.max(8, x0), window.innerWidth - w - 8);
+    if (x !== m.x || y !== m.y) this._menu = { ...m, x, y };
+  }
+
+  /** Open "Move to project" beside its item (left of it in Arabic). */
+  _openSub(e, focus = false) {
+    const item = (e && e.currentTarget) || this.renderRoot.querySelector('.menu .has-sub');
+    if (!item) return;
+    const r = item.getBoundingClientRect();
+    this._sub = { item: r, x: -9999, y: -9999 };
+    this.updateComplete.then(() => {
+      const el = this.renderRoot.querySelector('.submenu');
+      const s = this._sub;
+      if (!el || !s) return;
+      const { width: w, height: h } = el.getBoundingClientRect();
+      const menu = this.renderRoot.querySelector('.menu').getBoundingClientRect();
+      let x = this._rtl() ? menu.left - w + 2 : menu.right - 2;
+      // No room on that side: open on the other one.
+      if (x + w > window.innerWidth - 8 || x < 8) x = this._rtl() ? menu.right - 2 : menu.left - w + 2;
+      const y = Math.min(Math.max(8, s.item.top - 6), window.innerHeight - h - 8);
+      this._sub = { ...s, x, y };
+      if (focus) el.querySelector('button')?.focus({ preventScroll: true });
+    });
+  }
+
+  _closeSub(focusItem = false) {
+    if (!this._sub) return;
+    this._sub = null;
+    if (focusItem) this.updateComplete.then(() => this.renderRoot.querySelector('.menu .has-sub')?.focus({ preventScroll: true }));
+  }
+
+  /** Arrow keys move through a menu; Esc and the "back" arrow step out. */
+  _menuKey(e, sub) {
+    const rtl = this._rtl();
+    const inward = rtl ? 'ArrowLeft' : 'ArrowRight';
+    const outward = rtl ? 'ArrowRight' : 'ArrowLeft';
+    const box = this.renderRoot.querySelector(sub ? '.submenu' : '.menu');
+    const items = box ? [...box.querySelectorAll('button')] : [];
+    const at = items.indexOf(this.renderRoot.activeElement);
+    let next = -1;
+    if (e.key === 'ArrowDown') next = (at + 1) % items.length;
+    else if (e.key === 'ArrowUp') next = (at - 1 + items.length) % items.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = items.length - 1;
+    else if (e.key === 'Escape' || (sub && e.key === outward)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (sub) { this._closeSub(true); return; }
+      const id = this._menu && this._menu.id;
+      this._closeMenu();
+      this.updateComplete.then(() => this.renderRoot.querySelector(`.chat[data-id="${id}"] .more`)?.focus());
+      return;
+    } else if (!sub && e.key === inward && this.renderRoot.activeElement?.classList.contains('has-sub')) {
+      e.preventDefault();
+      this._openSub(null, true);
+      return;
+    } else if (e.key === 'Tab') { this._closeMenu(); return; }
+    if (next >= 0) { e.preventDefault(); items[next].focus(); }
   }
 
   // ------------------------------------------------------------- drag and drop
@@ -460,7 +611,7 @@ class GmChatNav extends LitElement {
     const S = this._s;
     const title = c.title || S.untitled || 'New chat';
     if (this._renaming && this._renaming.id === c.id) return html`<div class="chat ${indent ? 'in' : ''}">${this._editor('chat', c.id, title)}</div>`;
-    return html`<div class="chat ${indent ? 'in' : ''} ${c.id === this._active ? 'active' : ''} ${this._menu && this._menu.id === c.id ? 'menuing' : ''}"
+    return html`<div data-id=${c.id} class="chat ${indent ? 'in' : ''} ${c.id === this._active ? 'active' : ''} ${this._menu && this._menu.id === c.id ? 'menuing' : ''}"
         draggable="true" @dragstart=${(e) => { e.dataTransfer.setData('text/gm-chat', c.id); e.dataTransfer.effectAllowed = 'move'; }}>
       <button type="button" class="chat-open" @click=${() => this._openChat(c.id)} title=${title}>
         ${c.pinned ? html`<span class="pin">${svg(ICON.pin, 14)}</span>` : nothing}<span class="t">${title}</span>
@@ -473,27 +624,46 @@ class GmChatNav extends LitElement {
     const m = this._menu;
     if (!m) return nothing;
     const S = this._s;
-    const style = `top:${m.top}px`;
+    const style = `left:${m.x}px;top:${m.y}px`;
     if (m.kind === 'project') {
       const p = this._projects.find((x) => x.id === m.id);
       if (!p) return nothing;
-      return html`<div class="menu" style=${style} role="menu">
+      return html`<div class="menu" style=${style} role="menu" @keydown=${(e) => this._menuKey(e, false)}>
         <button role="menuitem" @click=${() => this._newChat(p.id)}>${S.new_in_project || 'New chat here'}</button>
-        <button role="menuitem" @click=${() => { this._menu = null; this._renaming = { kind: 'project', id: p.id }; }}>${S.rename || 'Rename'}</button>
+        <button role="menuitem" @click=${() => { this._closeMenu(); this._renaming = { kind: 'project', id: p.id }; }}>${S.rename || 'Rename'}</button>
         <button role="menuitem" @click=${() => this._share('project', p.id, p.name)}>${S.share || 'Share'}</button>
         <button role="menuitem" class="danger" @click=${() => this._delete('project', p.id)}>${this._confirm === p.id ? (S.confirm_delete_project || 'Delete? Chats stay') : (S.delete || 'Delete')}</button>
       </div>`;
     }
     const c = this._chats.find((x) => x.id === m.id);
     if (!c) return nothing;
-    return html`<div class="menu" style=${style} role="menu">
-      <button role="menuitem" @click=${() => { this._menu = null; this._renaming = { kind: 'chat', id: c.id }; }}>${S.rename || 'Rename'}</button>
-      <button role="menuitem" @click=${() => this._patchChat(c.id, { pinned: !c.pinned })}>${c.pinned ? (S.unpin || 'Unpin') : (S.pin || 'Pin')}</button>
-      <button role="menuitem" @click=${() => this._share('chat', c.id, c.title || S.untitled || 'New chat')}>${S.share || 'Share'}</button>
-      ${this._projects.length || c.project_id ? html`<div class="menu-label">${S.move || 'Move to project'}</div>
-        ${this._projects.filter((p) => p.id !== c.project_id).map((p) => html`<button role="menuitem" class="sub" @click=${() => this._patchChat(c.id, { project_id: p.id })}>${svg(ICON.folder, 16)}${p.name}</button>`)}
-        ${c.project_id ? html`<button role="menuitem" class="sub" @click=${() => this._patchChat(c.id, { project_id: '' })}>${S.no_project || 'Remove from project'}</button>` : nothing}` : nothing}
-      <button role="menuitem" class="danger" @click=${() => this._delete('chat', c.id)}>${this._confirm === c.id ? (S.confirm_delete || 'Click again to delete') : (S.delete || 'Delete')}</button>
+    const targets = this._projects.filter((p) => p.id !== c.project_id);
+    const canMove = targets.length || c.project_id;
+    const hover = () => { if (this._sub) this._closeSub(); };
+    return html`<div class="menu" style=${style} role="menu" @keydown=${(e) => this._menuKey(e, false)}>
+      <button role="menuitem" @pointerenter=${hover} @click=${() => { this._closeMenu(); this._renaming = { kind: 'chat', id: c.id }; }}>${S.rename || 'Rename'}</button>
+      <button role="menuitem" @pointerenter=${hover} @click=${() => this._patchChat(c.id, { pinned: !c.pinned })}>${c.pinned ? (S.unpin || 'Unpin') : (S.pin || 'Pin')}</button>
+      <button role="menuitem" @pointerenter=${hover} @click=${() => this._share('chat', c.id, c.title || S.untitled || 'New chat')}>${S.share || 'Share'}</button>
+      ${canMove ? html`<button role="menuitem" class="has-sub ${this._sub ? 'open' : ''}" aria-haspopup="menu" aria-expanded=${this._sub ? 'true' : 'false'}
+          @pointerenter=${(e) => { if (!this._sub) this._openSub(e); }}
+          @click=${(e) => (this._sub ? this._closeSub() : this._openSub(e, e.detail === 0))}>
+          <span class="grow">${S.move || 'Move to project'}</span><span class="chev">${svg(ICON.caret, 16)}</span></button>` : nothing}
+      <button role="menuitem" class="danger" @pointerenter=${hover} @click=${() => this._delete('chat', c.id)}>${S.delete || 'Delete'}</button>
+    </div>
+    ${this._sub && canMove ? html`<div class="menu submenu" style=${`left:${this._sub.x}px;top:${this._sub.y}px`} role="menu"
+        aria-label=${S.move || 'Move to project'} @keydown=${(e) => this._menuKey(e, true)}>
+      ${targets.map((p) => html`<button role="menuitem" @click=${() => this._patchChat(c.id, { project_id: p.id })}>${svg(ICON.folder, 16)}<span class="grow">${p.name}</span></button>`)}
+      ${c.project_id ? html`<button role="menuitem" @click=${() => this._patchChat(c.id, { project_id: '' })}>${S.no_project || 'Remove from project'}</button>` : nothing}
+    </div>` : nothing}`;
+  }
+
+  /** "Chat deleted · Undo" for a few seconds after a delete. */
+  _snack() {
+    if (!this._gone) return nothing;
+    const S = this._s;
+    return html`<div class="snack" role="status">
+      <span>${S.deleted || 'Chat deleted'}</span>
+      <button type="button" @click=${() => this._undoDelete()}>${S.undo || 'Undo'}</button>
     </div>`;
   }
 
@@ -526,7 +696,7 @@ class GmChatNav extends LitElement {
           return html`<div class="project" @dragover=${(e) => { e.preventDefault(); e.currentTarget.classList.add('over'); }}
               @dragleave=${(e) => e.currentTarget.classList.remove('over')} @drop=${(e) => this._drop(e, p.id)}>
             ${this._renaming && this._renaming.id === p.id ? html`<div class="chat">${this._editor('project', p.id, p.name)}</div>` : html`
-            <div class="chat proj ${p.id === this._activeProject ? 'active' : ''} ${this._menu && this._menu.id === p.id ? 'menuing' : ''}">
+            <div data-id=${p.id} class="chat proj ${p.id === this._activeProject ? 'active' : ''} ${this._menu && this._menu.id === p.id ? 'menuing' : ''}">
               <button type="button" class="caret-btn" @click=${() => this._toggleProject(p.id)} aria-expanded=${open ? 'true' : 'false'}
                 aria-label=${(S.show_chats || 'Show chats') + ': ' + p.name}><span class="caret ${open ? 'down' : ''}">${svg(ICON.caret, 16)}</span></button>
               <button type="button" class="chat-open" @click=${() => this._openProject(p.id)} title=${p.name}
@@ -578,6 +748,7 @@ class GmChatNav extends LitElement {
         </div>
         ${this.open ? html`<div class="lists">${this._lists()}</div>` : nothing}
         ${this._menuView()}
+        ${this._snack()}
         ${this._shareView()}
       </nav>`;
   }
@@ -654,16 +825,30 @@ class GmChatNav extends LitElement {
     .edit { unicode-bidi: plaintext; width: 100%; height: 30px; margin: 0 2px; padding: 0 10px; border: 0; border-radius: 15px; outline: 2px solid var(--sys-primary, #8ab4f8);
       background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); color: var(--sys-on-surface, #e8eaed); font: inherit; font-size: 13.5px; }
 
-    .menu { position: absolute; inset-inline-end: 4px; z-index: 5; min-width: 190px; max-width: 230px; padding: 6px; border-radius: 14px;
+    /* The "…" menu floats over the page in viewport coordinates (placed by
+       _placeMenu), so the scrolling side menu never cuts it off. */
+    .menu { position: fixed; z-index: 1000; min-width: 190px; max-width: 240px; padding: 6px; border-radius: 14px;
       background: var(--gm-menu-bg, var(--sys-surface-container-high, #2b2f36)); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
       display: flex; flex-direction: column; animation: fade 140ms ease both; }
     .menu button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent;
       cursor: pointer; text-align: start; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .menu button:hover { background: var(--gm-hover, rgba(127, 127, 127, 0.14)); }
-    .menu .sub { padding-inline-start: 14px; color: var(--sys-on-surface, #e8eaed); }
-    .menu .sub svg { color: var(--sys-on-surface-variant, #9aa0a6); }
-    .menu-label { padding: 8px 10px 2px; font-size: 11px; color: var(--sys-on-surface-variant, #9aa0a6); }
+    .menu button:hover, .menu .has-sub.open { background: var(--gm-hover, rgba(127, 127, 127, 0.14)); }
+    .menu .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .menu .chev { display: inline-flex; margin-inline-end: -4px; color: var(--sys-on-surface-variant, #9aa0a6); }
+    :host(:dir(rtl)) .menu .chev { transform: scaleX(-1); }
+    .submenu { max-height: min(320px, calc(100vh - 16px)); overflow-y: auto; }
+    .submenu svg { color: var(--sys-on-surface-variant, #9aa0a6); }
     .menu .danger { color: #f28b82; }
+    /* "Chat deleted · Undo", in the side menu just above its bottom items, for a few
+       seconds (clear of the composer and the menu footer). */
+    .snack { position: fixed; z-index: 1000; bottom: 132px; inset-inline-start: 20px; display: flex; align-items: center; gap: 12px;
+      min-height: 44px; padding-block: 0; padding-inline: 16px 6px; border-radius: 12px; font-size: 14px;
+      background: var(--sys-inverse-surface, #2b2f36); color: var(--sys-inverse-on-surface, #f1f3f4);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); animation: snack-in 180ms ease both; }
+    @keyframes snack-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .snack button { height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+      font-weight: 600; color: var(--sys-inverse-primary, #8ab4f8); }
+    .snack button:hover { background: rgba(127, 127, 127, 0.2); }
     .shared-mark { display: inline-flex; margin-inline-start: auto; color: var(--sys-on-surface-variant, #9aa0a6); }
     .chat.shared .chat-open { gap: 8px; }
     .chat.shared .chat-open svg { color: var(--sys-on-surface-variant, #9aa0a6); }
@@ -700,7 +885,7 @@ class GmChatNav extends LitElement {
     .who .em { font-size: 12.5px; color: var(--sys-on-surface-variant, #9aa0a6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; unicode-bidi: plaintext; }
     .share-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
     button:focus-visible, input:focus-visible { outline: 2px solid var(--sys-primary, #8ab4f8); outline-offset: 1px; }
-    @media (prefers-reduced-motion: reduce) { .lists, .menu, dialog.share[open] { animation: none; } .lbl, .caret { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .lists, .menu, .snack, dialog.share[open] { animation: none; } .lbl, .caret { transition: none; } }
   `;
 }
 
