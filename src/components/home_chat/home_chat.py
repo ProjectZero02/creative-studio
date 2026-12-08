@@ -187,6 +187,8 @@ _STRINGS = {
     "thread": ("home.chat.thread", "Conversation"),
     "auto": ("home.chat.auto", "Auto"),
     "auto_tip": ("home.chat.auto_tip", "The chat picks what to make"),
+    "model_new": ("studio.model.new", "NEW"),
+    "model_recommended": ("studio.model.recommended", "Recommended"),
     "settings": ("home.chat.settings", "Settings"),
     "need_prompt": ("home.chat.need_prompt", "Write what to make first."),
     "film_steps": ("home.chat.film_steps", "Film steps"),

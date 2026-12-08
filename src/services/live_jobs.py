@@ -658,7 +658,8 @@ def _real_image(job: LiveJob) -> RunResult:
     from common.metadata import MediaItem, add_media_item_to_firestore
     from common.utils import create_display_url
     from config.gemini_image_models import get_gemini_image_model_config
-    from models.gemini import generate_image_from_prompt_and_images
+    from common.error_handling import GenerationError
+    from models.gemini import generate_image_from_prompt_and_images, no_image_reason
 
     settings = job_settings(job)
     job.progress(0)
@@ -693,7 +694,9 @@ def _real_image(job: LiveJob) -> RunResult:
         )
     )
     if not gcs_uris:
-        raise RuntimeError("The model returned no image. Try rewording the prompt.")
+        raise GenerationError(
+            no_image_reason() or "The model returned no image. Try rewording the prompt."
+        )
     if count and len(gcs_uris) > count:
         gcs_uris, captions = gcs_uris[-count:], list(captions)[-count:]
     job.progress(3)

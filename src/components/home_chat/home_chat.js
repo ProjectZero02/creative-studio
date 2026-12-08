@@ -49,6 +49,9 @@ import './gm_audio.js';
 const STORE = 'gm-home-chat';
 const SETTINGS = 'gm-home-settings';
 const HISTORY = 'gm-prompts:home';
+// Models this browser has generated with: their NEW badge hides at once (the
+// server also keeps them on the user record, see common/usage.py).
+const USED = 'gm-used-models';
 const POLL_MS = 2000;
 const MAX_FILES = 14;
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -166,6 +169,9 @@ function readSettings() {
 }
 function readHistory() {
   try { const l = JSON.parse(localStorage.getItem(HISTORY) || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; }
+}
+function readUsed() {
+  try { const l = JSON.parse(localStorage.getItem(USED) || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; }
 }
 function remember(text) {
   const v = (text || '').trim();
@@ -649,7 +655,7 @@ class GmHomeChat extends LitElement {
     } catch (err) {
       reply = (err && err.message) || S.error || 'Something went wrong. Please try again.';
     }
-    if (job) this._jobs = { ...this._jobs, [job.id]: job };
+    if (job) { this._jobs = { ...this._jobs, [job.id]: job }; this._markUsed(fields); }
     this._thinking = null;
     this._msgs = [...this._msgs, { role: 'assistant', text: reply, jobs: job ? [job.id] : [], meta, trace, took: Math.round((Date.now() - start) / 1000) }];
     this._busy = false;
@@ -745,6 +751,26 @@ class GmHomeChat extends LitElement {
     this._busy = false;
     if (job && !this._panelClosed && !this._phone()) this._panel = true;
     if (job) this._poll();
+  }
+
+  /** After a generation: its model is no longer NEW for this person. */
+  _markUsed(fields) {
+    const f = fields.find((x) => x.name === 'model');
+    const o = f && f.options.find((x) => x.value === f.value);
+    if (!o || !o.new) return;
+    const used = new Set(readUsed());
+    used.add(o.value);
+    if (o.model) used.add(o.model);
+    try { localStorage.setItem(USED, JSON.stringify([...used].slice(-100))); } catch (_) { /* ignore */ }
+  }
+
+  /** The small text under a menu option: NEW, Recommended or its cost, or the option's own hint. */
+  _optHint(o) {
+    const S = this._s;
+    const used = readUsed();
+    const isNew = !!o.new && !used.includes(o.value) && !used.includes(o.model);
+    const rest = o.recommended ? (S.model_recommended || 'Recommended') : (o.cost || (o.new ? '' : (o.hint || '')));
+    return { isNew, hint: rest };
   }
 
   _flash(text) {
@@ -1104,7 +1130,7 @@ class GmHomeChat extends LitElement {
         <button type="button" data-l=${typeof it.label === 'string' ? it.label : nothing} role=${it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked=${it.checked === undefined ? nothing : String(!!it.checked)}
           ?disabled=${!!it.disabled} @click=${() => { const keep = it.keep; if (!keep) this._menu = null; it.run && it.run(); }}>
           ${it.icon ? svg(it.icon, 18) : nothing}
-          <span class="pop-l">${it.label}${it.hint ? html`<small>${it.hint}</small>` : nothing}</span>
+          <span class="pop-l">${it.label}${it.hint || it.isNew ? html`<small>${it.isNew ? html`<b class="new">${this._s.model_new || 'NEW'}</b>` : nothing}${it.hint}</small>` : nothing}</span>
           ${it.checked ? svg(ICON.check, 18) : it.more ? svg(ICON.chevron, 18) : nothing}
         </button>`))}
     </div>`;
@@ -1119,7 +1145,13 @@ class GmHomeChat extends LitElement {
         @click=${() => this._setField(kind, f.name, on ? 'off' : 'on')} title=${f.help || f.label}>
         <span class="pl">${f.label}</span><b>${this._show(f)}</b></button>`;
     }
-    const items = f.options.map((o) => ({ label: o.label, checked: o.value === f.value, run: () => this._setField(kind, f.name, o.value) }));
+    const items = f.options.map((o) => ({
+      label: o.label, ...this._optHint(o), checked: o.value === f.value,
+      run: () => {
+        this._setField(kind, f.name, o.value);
+        if (o.notice && o.value !== f.value) this._flash(o.notice);  // a pricier model than the recommended one
+      },
+    }));
     return html`<button type="button" class="pill ${cls}" data-menu=${id} aria-haspopup="menu" aria-expanded=${this._menu && this._menu.id === id ? 'true' : 'false'}
       @click=${(e) => this._openMenu(e, id, items, { title: f.label, alignEnd: cls.includes('end') })} title=${f.help || f.label}>
       <span class="pl">${f.label}</span><b>${this._show(f)}</b>${svg(ICON.caret, 16)}</button>`;
@@ -2179,6 +2211,8 @@ class GmHomeChat extends LitElement {
     .pop button:disabled { opacity: 0.45; cursor: default; }
     .pop-l { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .pop-l small { font-size: 12px; color: var(--sys-on-surface-variant, #9aa0a6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pop-l small .new { display: inline-block; margin-inline-end: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; line-height: 16px;
+      background: var(--sys-primary-container, #d3e3fd); color: var(--sys-on-primary-container, #041e49); }
     .pop-sep { height: 1px; margin: 5px 8px; background: color-mix(in srgb, var(--sys-on-surface, #e8eaed) 10%, transparent); }
     .plus { position: relative; }
     .plus.dot-on::after { content: ''; position: absolute; top: 9px; inset-inline-end: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--sys-primary, #1a73e8); }

@@ -31,6 +31,13 @@ from config.default import Default
 
 cfg = Default()
 
+
+def _image_model() -> str:
+    """The default image model (config/model_rank.py, or the pinned one)."""
+    from config.model_rank import default_value
+
+    return default_value("image", cfg.GEMINI_IMAGE_GEN_MODEL)
+
 from common.utils import create_display_url
 from config.default import Default
 
@@ -692,7 +699,7 @@ def on_click_generate_starter_pack(e: me.ClickEvent):
 
     add_media_item(
         user_email=app_state.user_email,
-        model=cfg.GEMINI_IMAGE_GEN_MODEL,
+        model=_image_model(),
         mime_type="image/png",
         gcs_uris=[gcs_uri],
         comment="look to starter pack",
@@ -734,7 +741,7 @@ def on_click_generate_look(e: me.ClickEvent):
     state.generated_look_display_url = create_display_url(gcs_uri)
     add_media_item(
         user_email=app_state.user_email,
-        model=cfg.GEMINI_IMAGE_GEN_MODEL,
+        model=_image_model(),
         mime_type="image/png",
         gcs_uris=[gcs_uri],
         comment="starter pack to look",
