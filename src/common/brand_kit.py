@@ -116,8 +116,34 @@ def is_empty(kit: dict | None) -> bool:
     return not (k["name"] or k["colors"] or k["tone"] or k["logo_uri"])
 
 
-def prompt_line(kit: dict | None) -> str:
-    """One sentence for a generation prompt, or '' for an empty kit."""
+_MARK_WORDS = (
+    r"logos?|wordmarks?|brand ?marks?|text|lettering|typography|slogans?"
+    r"|taglines?|headlines?|labels?|signage|brand names?"
+)
+_ASKS_FOR_MARKS = re.compile(rf"\b(?:{_MARK_WORDS})\b", re.IGNORECASE)
+# "no logo", "without any text", "don't add a logo", "logo-free", ...
+_REFUSES_MARKS = re.compile(
+    rf"\b(?:no|without|avoid|exclude|don'?t (?:add|include|show|put|use)|do not"
+    rf" (?:add|include|show|put|use))\b[^.!?\n]{{0,30}}?\b(?:{_MARK_WORDS})\b"
+    rf"|\b(?:logo|text)[- ]free\b",
+    re.IGNORECASE,
+)
+
+
+def wants_marks(prompt: str) -> bool:
+    """Does the prompt ask for a logo or text? Silence or a "no logo"
+    means no: the brand never adds marks on its own."""
+    prompt = prompt or ""
+    if _REFUSES_MARKS.search(prompt):
+        return False
+    return bool(_ASKS_FOR_MARKS.search(prompt))
+
+
+def prompt_line(kit: dict | None, prompt: str = "", logo_attached: bool = False) -> str:
+    """The brand's sentences for a generation prompt, or '' for an empty kit.
+
+    Logos and text follow the user's prompt: none unless it asks for them,
+    and then the brand's own name and logo."""
     k = clean(kit)
     parts = []
     if k["name"]:
@@ -126,20 +152,35 @@ def prompt_line(kit: dict | None) -> str:
         parts.append(
             "Use the brand colours "
             + ", ".join(k["colors"])
-            + " in the palette, wardrobe, set and lighting, without adding logos or text."
+            + " in the palette, wardrobe, set and lighting."
         )
     if k["tone"]:
         parts.append(f"Tone of voice: {k['tone']}.")
+    if not parts and not k["logo_uri"]:
+        return ""
+    if wants_marks(prompt):
+        whose = f"the {k['name']}" if k["name"] else "the brand's own"
+        logo = " (the attached brand logo, copied exactly)" if logo_attached else ""
+        parts.append(f"Any logo or text asked for uses {whose} name and logo{logo}.")
+    else:
+        parts.append("Don't add logos or text.")
     return " ".join(parts)
 
 
-def apply(prompt: str, brand: dict | None) -> str:
-    """The prompt with the brand's sentence added (unchanged for no brand).
+def logo_reference(prompt: str, brand: dict | None) -> str:
+    """The brand logo to send as a reference image when the prompt asks for
+    a logo or text, else "" (stored logos only: gs://)."""
+    logo = clean(brand)["logo_uri"]
+    return logo if logo.startswith("gs://") and wants_marks(prompt) else ""
+
+
+def apply(prompt: str, brand: dict | None, logo_attached: bool = False) -> str:
+    """The prompt with the brand's sentences added (unchanged for no brand).
 
     Every generation path (images, video, film, fashion, Product 360, Home
     chat) goes through this, so a brand reads the same everywhere."""
     prompt = prompt or ""
-    line = prompt_line(brand)
+    line = prompt_line(brand, prompt, logo_attached)
     if not line or line in prompt:
         return prompt
     return f"{prompt.rstrip()}\n\n{line}" if prompt.strip() else line
