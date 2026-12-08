@@ -221,13 +221,14 @@ def make(
     live_jobs.JobLimitError when too many jobs run.
     """
     from services.live_jobs import LiveJob, video_missing_media
-    from services.studio_options import KINDS, clean, summary
+    from services.studio_options import KINDS, clean, for_owner, summary
 
     site_lang = _set_lang(lang)
 
     if kind not in KINDS:
         raise ValueError("Pick Image, Video, Music, Voice or Film.")
-    picked = clean(kind, settings)
+    with for_owner(owner):
+        picked = clean(kind, settings)
     prompt = (prompt or "").strip()[:MAX_MESSAGE]
     auto_prompt = False
     if not prompt and kind == "video" and picked.get("mode") == "upscale":
@@ -237,8 +238,9 @@ def make(
         raise ValueError(_tr("home.chat.need_prompt", "Write what to make first."))
     s = session_for(owner, jobs)
     s.call.lang = site_lang
-    line = summary(kind, picked)
-    trace = [_step(*_picked_label(kind, picked))]
+    with for_owner(owner):
+        line = summary(kind, picked)
+        trace = [_step(*_picked_label(kind, picked))]
     if line:
         trace.append(_step(_tr("home.trace.settings", "Settings: {line}").format(line=line)))
     if kind == "film":
@@ -505,6 +507,8 @@ def _start_film(s: ChatSession, idea: str, picked: dict, line: str) -> dict:
     for key, arg in (("scenes", "scene_count"), ("scene_length", "scene_seconds")):
         if str(picked.get(key, "auto")).isdigit():
             args[arg] = int(picked[key])
+    if picked.get("brand"):
+        args["brand"] = picked["brand"]
     if picked.get("source") == "script":
         # From a script: the text is the script; the idea is its opening.
         args["script"] = idea

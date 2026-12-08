@@ -105,7 +105,9 @@ async def generate_product_views(product_description: str, image_uri: str, image
 from models.workflow_video import generate_workflow_reference_video
 
 
-def generate_rotation_video(product_views: dict[str, str], video_model: str) -> str:
+def generate_rotation_video(
+    product_views: dict[str, str], video_model: str, brand: dict | None = None
+) -> str:
     """Generates a 360 rotation video from the front, back, and left views.
 
     ``video_model`` is a configured model name: a Gemini Omni model
@@ -121,6 +123,10 @@ def generate_rotation_video(product_views: dict[str, str], video_model: str) -> 
         "The provided images are keyframes for the front, back, and left views, in that order. "
         "The video should smoothly transition between these views to create a full rotation."
     )
+    # The brand's colours and tone for the set and lighting (audit B5).
+    from common import brand_kit
+
+    prompt = brand_kit.apply(prompt, brand)
 
     video_uri = generate_workflow_reference_video(
         model_name=video_model,

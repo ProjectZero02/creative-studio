@@ -702,6 +702,7 @@ class LiveCall:
             "scene_count",
             "scene_seconds",
             "script",
+            "brand",
         }
         story = live_story.create_story_record(
             self.owner,

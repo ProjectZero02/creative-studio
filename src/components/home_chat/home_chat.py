@@ -292,9 +292,11 @@ def _inputs() -> dict:
 def _options() -> dict:
     """The type controls (services/studio_options.py); {} if they can't load."""
     try:
-        from services.studio_options import all_fields
+        from services.studio_options import all_fields, for_owner
+        from state.state import AppState
 
-        return all_fields()
+        with for_owner(me.state(AppState).user_email):
+            return all_fields()
     except Exception:  # pylint: disable=broad-except
         logging.getLogger(__name__).exception("Home: type controls unavailable")
         return {}

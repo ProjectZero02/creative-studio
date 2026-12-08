@@ -403,9 +403,10 @@ def job_settings(job: LiveJob) -> dict[str, str]:
     if job.aspect_ratio and kind in ("image", "video"):
         legacy["aspect"] = job.aspect_ratio
     try:
-        from services.studio_options import clean
+        from services.studio_options import clean, for_owner
 
-        return clean(kind, {**legacy, **raw})
+        with for_owner(job.owner):
+            return clean(kind, {**legacy, **raw})
     except Exception:  # the registries failed to load; run with what we have
         logger.exception("Could not read the settings of %s", job.handle)
         return {**legacy, **raw}
@@ -671,11 +672,13 @@ def _with_count(prompt: str, count: int) -> str:
     return f"{prompt}{sep}Give me {count} images."
 
 
-def _brand_prompt(job: LiveJob, prompt: str) -> str:
+def _brand_prompt(job: LiveJob, prompt: str, settings: dict[str, str]) -> str:
+    """The prompt with the picked brand (Home's Brand field, audit B5)."""
     from common import brand_kit
 
-    line = brand_kit.prompt_line(brand_kit.load(job.owner))
-    return f"{prompt}\n\n{line}" if line else prompt
+    if not prompt:
+        return prompt
+    return brand_kit.apply(prompt, brand_kit.choose(job.owner, settings.get("brand", "")))
 
 
 def _real_image(job: LiveJob) -> RunResult:
@@ -693,9 +696,7 @@ def _real_image(job: LiveJob) -> RunResult:
     if cfg:
         inputs = inputs[: cfg.max_input_images]
     count = max(1, int(settings.get("count") or 1))
-    prompt = job.prompt
-    if settings.get("brand") == "on":
-        prompt = _brand_prompt(job, prompt)
+    prompt = _brand_prompt(job, job.prompt, settings)
     prompt = _with_count(prompt, count)
     aspect = settings.get("aspect") or job.aspect_ratio
     job.progress(1)
@@ -818,7 +819,7 @@ def _real_omni(job: LiveJob, settings: dict[str, str]) -> RunResult:
     last = (job_inputs(job, "last_frame") or [""])[0] if omni == "first_last" else ""
     video = (job_inputs(job, "video") or [""])[0] if mode in VIDEO_INPUT_MODES else ""
     refs = job_inputs(job, "references") if omni == "ref2v" else []
-    prompt = "" if job.params.get("auto_prompt") else job.prompt
+    prompt = "" if job.params.get("auto_prompt") else _brand_prompt(job, job.prompt, settings)
     request = OmniVideoGenerationRequest(
         prompt=prompt,
         duration_seconds=int(settings.get("duration") or 8),
@@ -889,7 +890,7 @@ def _real_veo(job: LiveJob, settings: dict[str, str]) -> RunResult:
     if cfg:
         count = min(count, cfg.max_samples)
     request = VideoGenerationRequest(
-        prompt=job.prompt,
+        prompt=_brand_prompt(job, job.prompt, settings),
         negative_prompt=settings.get("negative_prompt") or None,
         duration_seconds=int(settings.get("duration") or 8),
         video_count=count,

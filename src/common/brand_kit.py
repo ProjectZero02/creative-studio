@@ -133,6 +133,60 @@ def prompt_line(kit: dict | None) -> str:
     return " ".join(parts)
 
 
+def apply(prompt: str, brand: dict | None) -> str:
+    """The prompt with the brand's sentence added (unchanged for no brand).
+
+    Every generation path (images, video, film, fashion, Product 360, Home
+    chat) goes through this, so a brand reads the same everywhere."""
+    prompt = prompt or ""
+    line = prompt_line(brand)
+    if not line or line in prompt:
+        return prompt
+    return f"{prompt.rstrip()}\n\n{line}" if prompt.strip() else line
+
+
+def _neutral_edge(r: int, g: int, b: int) -> bool:
+    """Near-white or near-black greys: usually background, not brand."""
+    lo, hi = min(r, g, b), max(r, g, b)
+    return hi - lo < 20 and (lo > 200 or hi < 40)
+
+
+def logo_colors(data: bytes, count: int = MAX_COLORS) -> list[str]:
+    """The main colours of a logo image, most used first (swatches for the
+    colour picker). Near-transparent, near-white and near-black pixels are
+    left out, so the background does not win."""
+    import io
+
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data)) as raw:
+            img = raw.convert("RGBA")
+    except Exception:
+        return []
+    img.thumbnail((96, 96))
+    pixels = [
+        (r, g, b)
+        for r, g, b, a in img.getdata()
+        if a > 128 and not _neutral_edge(r, g, b)
+    ]
+    if not pixels:
+        return []
+    flat = Image.new("RGB", (len(pixels), 1))
+    flat.putdata(pixels)
+    pal = flat.quantize(colors=12, method=Image.Quantize.MEDIANCUT)
+    palette = pal.getpalette() or []
+    picked: list[tuple[int, int, int]] = []
+    for _n, idx in sorted(pal.getcolors() or [], reverse=True):
+        rgb = tuple(palette[idx * 3 : idx * 3 + 3])
+        # Shades of one colour count once (anti-aliased edges, gradients).
+        if all(sum((a - b) ** 2 for a, b in zip(rgb, p, strict=True)) > 48**2 for p in picked):
+            picked.append(rgb)
+        if len(picked) >= count:
+            break
+    return ["#{:02x}{:02x}{:02x}".format(*p) for p in picked]
+
+
 def from_json(text: str) -> dict:
     try:
         return clean(json.loads(text)) if text else empty()
@@ -431,6 +485,7 @@ def save_brand(owner: str, brand: dict, store: BrandStore | None = None) -> dict
         )
     out["updated"] = now
     store.put(out)
+    forget(owner)
     return out
 
 
@@ -442,6 +497,7 @@ def set_default(owner: str, brand_id: str, store: BrandStore | None = None) -> b
         want = b["id"] == brand_id
         if b["is_default"] != want or want:
             store.put({**b, "is_default": want})
+    forget(owner)
     return True
 
 
@@ -456,6 +512,7 @@ def delete_brand(owner: str, brand_id: str, store: BrandStore | None = None) -> 
         rest = list_brands(owner, store)
         if rest:
             set_default(owner, rest[0]["id"], store)
+    forget(owner)
     return True
 
 
@@ -466,6 +523,67 @@ def save(owner: str, kit: dict) -> dict:
         current = default_brand(owner)
         return clean(save_brand(owner, {**kit, "id": current["id"] if current else ""}))
     return kit
+
+
+# --------------------------------------------------------------------------- #
+# Picking a brand for a generation (audit B5)                                 #
+# --------------------------------------------------------------------------- #
+# A page or Home job keeps a choice string: "" or DEFAULT_CHOICE is the
+# person's default brand, NO_BRAND is none, anything else a brand id.
+DEFAULT_CHOICE = "default"
+NO_BRAND = "none"
+_CACHE_TTL = 30.0  # seconds; the pickers read the list on every render
+_cache: dict[str, tuple[float, list[dict]]] = {}
+_cache_lock = threading.Lock()
+
+
+def cached_brands(owner: str) -> list[dict]:
+    """:func:`list_brands`, kept for a short time per person."""
+    import time
+
+    if not owner:
+        return []
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _cache.get(owner)
+        if hit and now - hit[0] < _CACHE_TTL:
+            return hit[1]
+    rows = list_brands(owner)
+    with _cache_lock:
+        _cache[owner] = (now, rows)
+    return rows
+
+
+def forget(owner: str = "") -> None:
+    """Drop the cached list (one person, or everyone)."""
+    with _cache_lock:
+        if owner:
+            _cache.pop(owner, None)
+        else:
+            _cache.clear()
+
+
+def choice_id(owner: str, choice: str) -> str:
+    """The brand id a choice stands for, or NO_BRAND."""
+    rows = cached_brands(owner)
+    if choice == NO_BRAND or not rows:
+        return NO_BRAND
+    if choice and any(b["id"] == choice for b in rows):
+        return choice
+    return next((b for b in rows if b["is_default"]), rows[0])["id"]
+
+
+def choose(owner: str, choice: str) -> dict | None:
+    """The brand to apply for a choice (None for no brand)."""
+    picked = choice_id(owner, choice)
+    if picked == NO_BRAND:
+        return None
+    return next((b for b in cached_brands(owner) if b["id"] == picked), None)
+
+
+def choice_options(owner: str) -> list[tuple[str, str]]:
+    """(value, label) pairs for a picker: "No brand", then each brand."""
+    return [(NO_BRAND, "No brand"), *((b["id"], label(b)) for b in cached_brands(owner))]
 
 
 def logo_box(
