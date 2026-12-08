@@ -257,6 +257,32 @@ def test_image_runner_passes_every_setting(monkeypatch, no_library):
     brand_kit.forget()
     assert calls["thinking_level"] is None  # 3 Pro has no thinking setting
     assert job.stage == 3
+    # The Library keeps what was really asked for, not only the typed prompt.
+    item = no_library[0]
+    assert item.model == "gemini-3-pro-image" and item.image_size == "4K"
+    assert item.prompt == calls["prompt"] and item.original_prompt == "a fox"
+    assert item.num_images == 1
+
+
+def test_image_runner_names_the_default_model(monkeypatch, no_library):
+    from common import brand_kit
+    from models import gemini
+
+    monkeypatch.setattr(brand_kit, "_store", brand_kit.MemoryBrandStore())
+    brand_kit.forget()
+
+    calls = {}
+
+    def fake(**kw):
+        calls.update(kw)
+        return ["gs://b/1.png"], 1.0, [""], None, []
+
+    monkeypatch.setattr(gemini, "generate_image_from_prompt_and_images", fake)
+    job = LiveJob(id="d", owner=OWNER, kind="image", handle="image 1", prompt="a fox")
+    live_jobs._real_image(job)
+    item = no_library[0]
+    assert item.model and calls["model_name"] == item.model
+    assert item.image_size == "1K" and item.original_prompt is None
 
 
 def test_music_runner_uses_lyrics_count_and_image(monkeypatch, no_library):
