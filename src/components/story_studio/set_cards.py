@@ -26,7 +26,8 @@ from dataclasses import dataclass
 import mesop as me
 
 from common.i18n import tx
-from services.story_models import VOICE_GENDER, VOICES
+from config.voice import voice_label
+from services.story_models import VOICES
 from services.story_service import display_url
 from services.story_sets import (
     VIEW_LABELS,
@@ -147,7 +148,7 @@ def _voice(kind: str, c: Character, h: SetHandlers, busy: bool, task, playing: b
         me.select(
             label="Voice",
             options=[
-                me.SelectOption(label=f"{v} · {VOICE_GENDER.get(v, '')}", value=v)
+                me.SelectOption(label=voice_label(v), value=v)
                 for v in VOICES
             ],
             value=c.voice.tts_voice,
