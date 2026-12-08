@@ -50,6 +50,13 @@ class VeoModelConfig:
     supported_extension_durations: Optional[List[int]] = None
     # Rough wall-clock time for one generation, shown as a hint while it runs.
     typical_generation_seconds: int = 60
+    # Ranking (services/studio_options.model_choices): the default is the
+    # newest "standard" model with a known price. `released` is the date the
+    # model became available to this app (ISO date); `tier` is "budget",
+    # "standard" or "premium" within its `family`.
+    released: str = ""
+    tier: str = "standard"
+    family: str = "veo"
 
 
 # This list is the single source of truth for all VEO model configurations.
@@ -59,6 +66,8 @@ VEO_MODELS: List[VeoModelConfig] = [
     # (see GA deprecation). Veo 3.1 models are the supported replacements.
     VeoModelConfig(
         version_id="3.1-fast",
+        released="2025-11-21",
+        tier="standard",
         model_name="veo-3.1-fast-generate-001",
         display_name="Veo 3.1 Fast",
         typical_generation_seconds=50,
@@ -87,6 +96,8 @@ VEO_MODELS: List[VeoModelConfig] = [
     ),
     VeoModelConfig(
         version_id="3.1",
+        released="2025-11-21",
+        tier="premium",
         model_name="veo-3.1-generate-001",
         display_name="Veo 3.1",
         typical_generation_seconds=90,
@@ -115,6 +126,8 @@ VEO_MODELS: List[VeoModelConfig] = [
     ),
     VeoModelConfig(
         version_id="3.1-lite",
+        released="2026-04-02",
+        tier="budget",
         model_name="veo-3.1-lite-generate-001",
         display_name="Veo 3.1 Lite",
         typical_generation_seconds=45,

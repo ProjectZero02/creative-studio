@@ -16,10 +16,12 @@ from contextlib import nullcontext
 
 import mesop as me
 
+from common import demos
 from components.header import header
 from components.page_scaffold import page_frame, page_scaffold
 from components.pill import pill
 from config.default import ABOUT_PAGE_CONTENT
+from state.state import AppState
 
 
 def render_section(section_data: dict):
@@ -68,14 +70,66 @@ def render_section(section_data: dict):
                 )
 
 
+def _pick(item: dict, field: str, lang: str) -> str:
+    """The Arabic text when the page is in Arabic and there is one."""
+    return (lang == "ar" and item.get(f"{field}_ar")) or item.get(field, "")
+
+
+def overview_sections(overview: dict, is_admin: bool) -> list[dict]:
+    """Today's pages; the industry demos only for admins (audit A3, A4)."""
+    return [s for s in overview.get("sections", []) if is_admin or not s.get("admin")]
+
+
+def _open_page(e: me.ClickEvent):
+    me.navigate(e.key or "/home")
+    yield
+
+
+def _overview_card(section: dict, lang: str):
+    with me.box(
+        key=section.get("route", ""),
+        on_click=_open_page if section.get("route") else None,
+        style=me.Style(
+            cursor="pointer" if section.get("route") else "default",
+            padding=me.Padding.all(16),
+            border_radius=12,
+            background=me.theme_var("surface-container-low"),
+            border=me.Border.all(
+                me.BorderSide(style="solid", width=1, color=me.theme_var("outline-variant")),
+            ),
+        ),
+    ):
+        me.text(_pick(section, "title", lang), type="subtitle-1", style=me.Style(font_weight=600))
+        me.markdown(_pick(section, "description", lang))
+
+
+def _overview(overview: dict, embedded: bool):
+    lang = me.state(AppState).lang
+    if not embedded:
+        me.text(_pick(overview, "title", lang), type="headline-5")
+    me.markdown(_pick(overview, "introduction", lang))
+    with me.box(
+        style=me.Style(
+            display="grid",
+            grid_template_columns="repeat(auto-fill, minmax(260px, 1fr))",
+            gap=12,
+            margin=me.Margin(top=16),
+        ),
+    ):
+        for section in overview_sections(overview, demos.viewer_is_admin()):
+            _overview_card(section, lang)
+
+
 def about_page_content(embedded: bool = False):
     """About page; `embedded` drops the frame and title (Settings > About)."""
     frame = nullcontext() if embedded else page_frame()
     with frame:  # pylint: disable=E1129:not-context-manager
         if not embedded:
-            header("About This Application", "info")
+            header("About", "info")
 
-        if ABOUT_PAGE_CONTENT:
+        if ABOUT_PAGE_CONTENT and ABOUT_PAGE_CONTENT.get("overview"):
+            _overview(ABOUT_PAGE_CONTENT["overview"], embedded)
+        elif ABOUT_PAGE_CONTENT:
             # Render header (in Settings the section heading already says About)
             if not embedded:
                 me.text(ABOUT_PAGE_CONTENT["header"]["title"], type="headline-4")

@@ -106,26 +106,6 @@ def _uploader_placeholder(
         )
 from components.page_scaffold import page_frame, page_scaffold
 
-from components.dialog import dialog
-import json
-
-with open("config/about_content.json", "r") as f:
-    about_content = json.load(f)
-    OBJECT_ROTATION_INFO = next(
-        (s for s in about_content["sections"] if s.get("id") == "object_rotation"),
-        None,
-    )
-
-def open_info_dialog(e: me.ClickEvent):
-    state = me.state(PageState)
-    state.info_dialog_open = True
-    yield
-
-def close_info_dialog(e: me.ClickEvent):
-    state = me.state(PageState)
-    state.info_dialog_open = False
-    yield
-
 from components.demo_flow.demo_flow import (
     DEMO_STYLESHEETS,
     cicon,
@@ -137,6 +117,7 @@ from components.demo_flow.demo_flow import (
     tx_ctx,
 )
 from components.generation_progress.generation_progress import friendly_error
+from components.demo_gate import refused as demo_refused
 from models.object_rotation import generate_product_views, save_object_rotation_project
 from state.state import AppState
 from config.default import Default as cfg
@@ -222,14 +203,14 @@ STEPS = ["Upload product photo", "Get four views", "Make the 360 video"]
     stylesheets=DEMO_STYLESHEETS,
 )
 def object_rotation_page():
+    if demo_refused("object_rotation"):
+        return
     state = me.state(PageState)
     with page_scaffold(page_name="object_rotation"):  # pylint: disable=E1129:not-context-manager
         with page_frame():  # pylint: disable=E1129:not-context-manager
             header(
                 "Product 360",
                 "360",
-                show_info_button=True,
-                on_info_click=open_info_dialog,
                 description=(
                     "Turn one product photo into four studio views and a "
                     "360° spin video."
@@ -242,23 +223,6 @@ def object_rotation_page():
 
 def page_content():
     state = me.state(PageState)
-
-    if state.info_dialog_open:
-        with dialog(is_open=state.info_dialog_open):  # pylint: disable=not-context-manager
-            if OBJECT_ROTATION_INFO:
-                me.text(f"About {OBJECT_ROTATION_INFO["title"]}", type="headline-6")
-                me.markdown(OBJECT_ROTATION_INFO["description"])
-            else:
-                me.text("About Object Rotation", type="headline-6")
-                me.markdown("Information for this page has not been configured yet.")
-            
-            me.divider()
-            me.text("Current Settings", type="headline-6")
-            me.text(f"Image Model: {cfg.OBJECT_ROTATION_IMAGE_MODEL}")
-            me.text(f"Video Model: {cfg.OBJECT_ROTATION_VIDEO_MODEL}")
-            
-            with me.box(style=me.Style(margin=me.Margin(top=16))):
-                me.button("Close", on_click=close_info_dialog, type="flat")
 
     with me.box(classes="gm-studio gm-demo"):
         demo_steps(

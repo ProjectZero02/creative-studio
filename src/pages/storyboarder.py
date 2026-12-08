@@ -28,6 +28,7 @@ from components.snackbar import snackbar
 from components.dialog import dialog
 from components.library.library_chooser_button import library_chooser_button
 from components.library.events import LibrarySelectionChangeEvent
+from components.demo_gate import refused as demo_refused
 from config.default import Default as cfg
 from config.gemini_image_models import (
     GEMINI_IMAGE_MODELS,
@@ -53,6 +54,8 @@ from state.state import AppState
     title="Storyboarder - Creative Studio",
 )
 def page():
+    if demo_refused("storyboarder"):
+        return
     with page_scaffold(page_name="storyboarder"):
         with page_frame():
             header("Storyboarder", "movie_filter")

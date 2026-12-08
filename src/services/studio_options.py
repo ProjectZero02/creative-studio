@@ -173,6 +173,185 @@ def _counts(maximum: int, unit: str) -> dict:
     }
 
 
+# ---------------------------------------------------------------- models
+#
+# The one place the model badges are decided (audit M1, M3), for the Home box
+# and the studio pages' model chips: the default (config/model_rank.py, plus
+# the daily catalog in services/model_catalog.py) comes first as
+# "Recommended"; every other model shows its cost against the default
+# ("2× cost"); a model first seen in the last NEW_DAYS days shows "NEW".
+
+NEW_DAYS = 14
+
+
+def model_choices(kind: str):
+    """``(models in picker order, default)`` for a mode, catalog applied."""
+    from config import model_rank
+
+    models = model_rank.registry(kind)
+    try:
+        from services import model_catalog
+
+        models = model_catalog.apply(kind, models)
+    except Exception:  # pylint: disable=broad-except
+        pass  # the static registry always works
+    default = model_rank.default_for(kind, models)
+    return model_rank.ordered(models, default), default
+
+
+def is_new(model, today: str = "") -> bool:
+    """True for NEW_DAYS days after the model was first seen (or released)."""
+    import datetime
+
+    first = model.first_seen or model.released
+    if not first:
+        return False
+    try:
+        start = datetime.date.fromisoformat(first[:10])
+    except ValueError:
+        return False
+    now = (
+        datetime.date.fromisoformat(today)
+        if today
+        else datetime.datetime.now(datetime.UTC).date()
+    )
+    return 0 <= (now - start).days < NEW_DAYS
+
+
+def model_used_key(model_name: str) -> str:
+    """How a used model is remembered (the API id without -preview / -001)."""
+    from config.pricing import model_key
+
+    return model_key(model_name)
+
+
+def used_models() -> set[str]:
+    """Models the signed-in person has generated with (their NEW badge hides).
+
+    Kept on the user record by common/usage.py; empty when unknown.
+    """
+    try:
+        from common import usage
+
+        owner = usage.current_owner()
+        if not owner:
+            import mesop as me
+
+            from state.state import AppState
+
+            owner = me.state(AppState).user_email
+        if not owner or "@" not in owner:
+            return set()
+        from common.user_store import get_user_store
+
+        return set(get_user_store().used_models(owner))
+    except Exception:  # pylint: disable=broad-except
+        return set()
+
+
+def model_badge(model, default, today: str = "", used=None) -> dict:
+    """What a picker shows beside a model: ``{"hint", "new", "cost", "ratio"}``.
+
+    ``hint`` is "Recommended" for the default, else the cost against it
+    ("2× cost"); a new model adds "NEW" ("NEW · 2× cost") until the person
+    has generated with it (``used``: their used models, see used_models).
+    """
+    from config import model_rank
+
+    recommended = default is not None and model.value == default.value
+    ratio = None if recommended else model_rank.cost_ratio(model, default)
+    label = model_rank.cost_label(ratio)
+    cost = tr_cost(label)
+    new = is_new(model, today) and model_used_key(model.model_name) not in (used or ())
+    parts = []
+    if new:
+        parts.append(tr("studio.model.new", "NEW"))
+    if recommended:
+        parts.append(tr("studio.model.recommended", "Recommended"))
+    elif cost:
+        parts.append(cost)
+    return {
+        "hint": " · ".join(parts),
+        "new": new,
+        "cost": cost,
+        # The one-line notice when someone picks a pricier model (Home box).
+        "notice": (
+            tr("studio.model.cost_notice", "This model costs about {figure} the recommended one.", figure=label.removesuffix(" cost"))
+            if ratio is not None and ratio > 1.1
+            else ""
+        ),
+        "ratio": round(ratio, 3) if ratio is not None else None,
+        "recommended": recommended,
+    }
+
+
+def tr_cost(label: str) -> str:
+    """'2× cost' in the site language ('' stays '')."""
+    if not label:
+        return ""
+    figure = label.removesuffix(" cost")
+    return tr("studio.model.cost", "{figure} cost", figure=figure)
+
+
+def model_options(kind: str, labels=None) -> tuple[list[dict], str]:
+    """Home picker options (with badges) and the default value for a mode.
+
+    ``labels`` maps a model to its label (default: the registry name).
+    """
+    models, default = model_choices(kind)
+    used = used_models()
+    out = []
+    for m in models:
+        opt = {"value": m.value, "label": tx(labels(m) if labels else m.label)}
+        badge = model_badge(m, default, used=used)
+        for key in ("hint", "cost", "ratio", "notice"):
+            if badge[key]:
+                opt[key] = badge[key]
+        if badge["new"]:
+            opt["new"] = True
+            opt["model"] = model_used_key(m.model_name)  # the Home box hides NEW once used
+        if badge["recommended"]:
+            opt["recommended"] = True
+        out.append(opt)
+    return out, (default.value if default else (out[0]["value"] if out else ""))
+
+
+def model_hints(kind: str) -> dict[str, str]:
+    """``{model value: badge}`` ("Recommended", "2× cost", "NEW · 2× cost")."""
+    models, default = model_choices(kind)
+    used = used_models()
+    return {m.value: model_badge(m, default, used=used)["hint"] for m in models}
+
+
+def with_badge(badge: str, own: str = "") -> str:
+    """A page chip hint: the badge first, then the page's own hint."""
+    return " · ".join(p for p in (badge, tx(own) if own else "") if p)
+
+
+def picker_options(kind: str, hints=None, labels=None):
+    """``(value, label, hint)`` for a studio page's model chip, in order.
+
+    The badge leads the hint; ``hints`` maps a model to the page's own hint
+    (e.g. "Usually ~30s"), added after it.
+    """
+    models, default = model_choices(kind)
+    used = used_models()
+    return [
+        (
+            m.value,
+            tx(labels(m) if labels else m.label),
+            with_badge(model_badge(m, default, used=used)["hint"], hints(m) if hints else ""),
+        )
+        for m in models
+    ]
+
+
+def default_model(kind: str, fallback: str = "") -> str:
+    """The mode's default model value right now (catalog applied)."""
+    _models, default = model_choices(kind)
+    return default.value if default else fallback
+
+
 # ---------------------------------------------------------------- image
 
 # Clearer names for the image models ("Gemini 3 Pro" reads like a chat model).
@@ -196,15 +375,20 @@ def image_model_label(model) -> str:
 
 
 def _image_fields() -> list[dict]:
-    from config.default import Default
-    from config.gemini_image_models import GEMINI_IMAGE_MODELS
+    from config.gemini_image_models import (
+        GEMINI_IMAGE_MODELS,
+        get_gemini_image_model_config,
+    )
 
-    default_model = Default().GEMINI_IMAGE_GEN_MODEL
-    names = [m.model_name for m in GEMINI_IMAGE_MODELS]
-    if default_model not in names:
-        default_model = names[0]
+    def label(info) -> str:
+        cfg = get_gemini_image_model_config(info.value)
+        return image_model_label(cfg) if cfg else info.label
+
+    models, default_model = model_options("image", labels=label)
+    offered = {o["value"] for o in models}
+    registry = [m for m in GEMINI_IMAGE_MODELS if m.model_name in offered]
     aspects, sizes, counts = {}, {}, {}
-    for m in GEMINI_IMAGE_MODELS:
+    for m in registry:
         ratios = list(m.supported_aspect_ratios)
         aspects[m.model_name] = {
             "default": "1:1" if "1:1" in ratios else ratios[0],
@@ -217,11 +401,7 @@ def _image_fields() -> list[dict]:
         }
         counts[m.model_name] = _counts(max(1, m.max_output_images), "images")
     out = [
-        _field(
-            "model",
-            default_model,
-            _opts((m.model_name, image_model_label(m)) for m in GEMINI_IMAGE_MODELS),
-        ),
+        _field("model", default_model, models),
         _field(
             "aspect",
             aspects[default_model]["default"],
@@ -235,7 +415,7 @@ def _image_fields() -> list[dict]:
             sizes,
         ),
     ]
-    multi = [m.model_name for m in GEMINI_IMAGE_MODELS if m.max_output_images > 1]
+    multi = [m.model_name for m in registry if m.max_output_images > 1]
     if multi:
         out.append(
             _field(
@@ -247,7 +427,7 @@ def _image_fields() -> list[dict]:
             )
         )
     out.append(_brand_field())
-    search = [m.model_name for m in GEMINI_IMAGE_MODELS if m.supports_search]
+    search = [m.model_name for m in registry if m.supports_search]
     if search:
         out.append(
             _field(
@@ -259,7 +439,7 @@ def _image_fields() -> list[dict]:
                 help=tr("studio.help.search", "Look things up on Google first"),
             )
         )
-    thinking = [m.model_name for m in GEMINI_IMAGE_MODELS if m.supports_thinking]
+    thinking = [m.model_name for m in registry if m.supports_thinking]
     if thinking:
         out.append(
             _field(
@@ -316,18 +496,13 @@ def video_modes(model_id: str) -> list[str]:
 
 def _video_fields() -> list[dict]:
     from config.veo_models import get_veo_model_config
-    from config.video_studio_models import (
-        DEFAULT_STUDIO_MODEL_ID,
-        STUDIO_MODE_LABELS,
-        limits,
-        model_display_name,
-        studio_model_ids,
-    )
+    from config.video_studio_models import STUDIO_MODE_LABELS, limits
 
-    ids = [m for m in studio_model_ids() if limits(m, "t2v")]
-    default_model = (
-        DEFAULT_STUDIO_MODEL_ID if DEFAULT_STUDIO_MODEL_ID in ids else ids[0]
-    )
+    models, default_model = model_options("video")
+    models = [o for o in models if limits(o["value"], "t2v")]
+    ids = [o["value"] for o in models]
+    if default_model not in ids:
+        default_model = ids[0]
     aspects, durations, resolutions, audio, modes, counts = {}, {}, {}, {}, {}, {}
     for m in ids:
         lim = limits(m, "t2v")
@@ -370,7 +545,7 @@ def _video_fields() -> list[dict]:
         counts[m] = _counts(max(1, lim.max_samples), "videos")
     d = default_model
     out = [
-        _field("model", d, _opts((m, model_display_name(m)) for m in ids)),
+        _field("model", d, models),
         _field("aspect", aspects[d]["default"], aspects[d]["options"], aspects),
         _field("duration", durations[d]["default"], durations[d]["options"], durations),
         _field(
@@ -521,30 +696,24 @@ def _video_inputs() -> list[dict]:
 
 
 def default_music_model() -> str:
-    """The studio's default Lyria model name (LYRIA_DEFAULT_MODEL)."""
-    from config.default import Default
-    from config.lyria_models import LYRIA_MODELS, get_lyria_model_config
+    """The default Lyria model name (newest cost-effective, or LYRIA_DEFAULT_MODEL)."""
+    from config.lyria_models import LYRIA_MODELS
 
-    cfg = get_lyria_model_config(Default().LYRIA_DEFAULT_MODEL)
-    return cfg.model_name if cfg else LYRIA_MODELS[0].model_name
+    return default_model("music", LYRIA_MODELS[0].model_name)
 
 
 def _music_fields() -> list[dict]:
     from config.lyria_models import LYRIA_MODELS
 
-    default_model = default_music_model()
+    models, default_model = model_options("music")
+    offered = {o["value"] for o in models}
+    registry = [m for m in LYRIA_MODELS if m.model_name in offered]
     counts = {
-        m.model_name: _counts(max(1, m.max_samples), "tracks") for m in LYRIA_MODELS
+        m.model_name: _counts(max(1, m.max_samples), "tracks") for m in registry
     }
-    multi = [m.model_name for m in LYRIA_MODELS if m.max_samples > 1]
-    lyric = [m.model_name for m in LYRIA_MODELS if m.supports_lyrics]
-    out = [
-        _field(
-            "model",
-            default_model,
-            _opts((m.model_name, m.display_name) for m in LYRIA_MODELS),
-        )
-    ]
+    multi = [m.model_name for m in registry if m.max_samples > 1]
+    lyric = [m.model_name for m in registry if m.supports_lyrics]
+    out = [_field("model", default_model, models)]
     if multi:
         out.append(
             _field(
@@ -617,9 +786,15 @@ def _voice_fields() -> list[dict]:
         engine_supports_dialogue,
         is_chirp,
         languages_for,
+        voice_hint,
     )
 
-    engines = [value for value, _label, _hint in engine_options()]
+    models, d = model_options("voice")
+    known = {value for value, _label, _hint in engine_options()}
+    models = [o for o in models if o["value"] in known]
+    engines = [o["value"] for o in models]
+    if d not in engines:
+        d = engines[0] if engines else DEFAULT_VOICE_ENGINE
     gemini = [e for e in engines if not is_chirp(e)]
     dialogue = [e for e in engines if engine_supports_dialogue(e)]
     languages = {}
@@ -633,10 +808,10 @@ def _voice_fields() -> list[dict]:
             "default": start if start in codes else codes[0],
             "options": _opts((code, name) for name, code in by_name),
         }
-    d = DEFAULT_VOICE_ENGINE
-    voices = _opts((v, v) for v in VOICES)
+    # The name, with Google's one-word style as the hint ("Aoede · Breezy").
+    voices = [{**o, "hint": voice_hint(o["value"])} for o in _opts((v, v) for v in VOICES)]
     out = [
-        _field("model", d, _opts((v, lbl) for v, lbl, _h in engine_options())),
+        _field("model", d, models),
         _field("voice", DEFAULT_VOICE, voices),
         _field("language", languages[d]["default"], languages[d]["options"], languages),
         _field(

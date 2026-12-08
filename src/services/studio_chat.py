@@ -281,6 +281,7 @@ def make(
         aspect_ratio=picked.get("aspect", ""),
         source=src,
         params=params,
+        feature="home_chat",
     )
     trace.append(_step(_started_label(job.handle)))
     reply = _tr("home.chat.making_job", "Making {job}.").format(job=job.handle)

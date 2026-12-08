@@ -31,6 +31,13 @@ from config.default import Default
 
 cfg = Default()
 
+
+def _image_model() -> str:
+    """The default image model (config/model_rank.py, or the pinned one)."""
+    from config.model_rank import default_value
+
+    return default_value("image", cfg.GEMINI_IMAGE_GEN_MODEL)
+
 from common.utils import create_display_url
 from config.default import Default
 
@@ -66,6 +73,7 @@ from components.generation_progress.generation_progress import (  # noqa: E402
     progress_step,
 )
 from components.veo_button.veo_button import veo_button  # noqa: E402
+from components.demo_gate import refused as demo_refused
 
 KIT_STEPS = ["Add a look photo", "Create the kit", "See the result"]
 LOOK_STEPS = ["Add a brand kit", "Choose a model", "See the result"]
@@ -89,6 +97,8 @@ class BrandKitState:
     stylesheets=DEMO_STYLESHEETS,
 )
 def page():
+    if demo_refused("starter-pack"):
+        return
     state = me.state(StarterPackState)
     with page_scaffold(page_name="starter-pack"):  # pylint: disable=E1129
         with page_frame():  # pylint: disable=E1129
@@ -692,7 +702,7 @@ def on_click_generate_starter_pack(e: me.ClickEvent):
 
     add_media_item(
         user_email=app_state.user_email,
-        model=cfg.GEMINI_IMAGE_GEN_MODEL,
+        model=_image_model(),
         mime_type="image/png",
         gcs_uris=[gcs_uri],
         comment="look to starter pack",
@@ -734,7 +744,7 @@ def on_click_generate_look(e: me.ClickEvent):
     state.generated_look_display_url = create_display_url(gcs_uri)
     add_media_item(
         user_email=app_state.user_email,
-        model=cfg.GEMINI_IMAGE_GEN_MODEL,
+        model=_image_model(),
         mime_type="image/png",
         gcs_uris=[gcs_uri],
         comment="starter pack to look",

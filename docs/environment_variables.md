@@ -35,6 +35,7 @@ Turns on the studio's own sign-in page (`/login`), with admin and user roles and
 | **`SESSION_TTL_HOURS`** | `12` | How long a sign-in lasts. |
 | **`BOOTSTRAP_ADMIN_EMAIL`** | *None* | Email of the first admin. Only used when there is no active admin yet. |
 | **`BOOTSTRAP_ADMIN_PASSWORD`** | *None* | That admin's first password (at least 10 characters). Keep it in Secret Manager and change it after the first sign-in. |
+| **`SUPER_ADMIN_EMAIL`** | *None* | The owner account. Admins can't change, disable or reset another admin; only this email can. |
 | **`USER_STORE`** | `file` in local envs, else `firestore` | Where users are kept: Firestore collection `studio_users` (in `GENMEDIA_FIREBASE_DB`), or a JSON file for local dev. |
 | **`USER_STORE_PATH`** | `.local/users.json` | The JSON file for `USER_STORE=file` (gitignored). |
 
@@ -46,7 +47,9 @@ Controls which versions of the Gemini models are used for various tasks.
 | **`MODEL_ID`** | `gemini-4-neon` | The primary Gemini model used for general text and reasoning tasks throughout the app. |
 | **`GEMINI_LOCATION`** | `global` | Region for Gemini 3.x model calls. Gemini 3.x is served only from the `global` endpoint (and the us/eu multi-regions), so this is kept separate from `LOCATION`. |
 | **`GEMINI_TTS_LOCATION`** | `global` | Region for Gemini text-to-speech (TTS) model calls. |
-| **`GEMINI_IMAGE_GEN_MODEL`** | `gemini-nano-banana-2.1` | The default model used for image generation features (supports `gemini-nano-banana-2.1` (default), `gemini-3.1-flash-lite-image`, `gemini-3.1-flash-image`, or `gemini-3-pro-image`). |
+| **`GEMINI_IMAGE_GEN_MODEL`** | *(unset)* | Pins the default image model (`gemini-nano-banana-2.1`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image` or `gemini-3-pro-image`). Unset, every mode starts on the newest cost-effective model: the newest standard-tier model with a known price (today Nano Banana 2.1). |
+| **`MODEL_CATALOG_REFRESH`** | `on` | Once a day the app checks which models the project can use, adds new ones in known families once their price is confirmed and hides retired ones (see System details > Model list). `off` turns the check off. It is always off in demo mode. |
+| **`DEFAULT_VOICE_MODEL`** | *(unset)* | Pins the default voice model, such as `gemini-2.5-pro-tts`. Unset, the newest cost-effective one is used (today Gemini 3.8 Flash TTS). |
 | **`GEMINI_IMAGE_GEN_LOCATION`** | `global` | The region for the Gemini Image Generation API. |
 | **`GEMINI_AUDIO_ANALYSIS_MODEL_ID`** | `gemini-4-neon` | The model used specifically for analyzing audio content. |
 | **`GEMINI_WRITERS_WORKSHOP_MODELS`** | `gemini-4-neon,gemini-4-argon,gemini-3.8-flash` | Comma-separated models offered in the Gemini Writers Workshop model picker. |
@@ -89,7 +92,7 @@ Gemini Omni is the default video model on every page (Video Studio, Storyboarder
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | **`SHOW_VEO_MODELS`** | `false` | Set `true` to list Veo models in the video model pickers again. A `?veo_model=` deep link to a Veo model works either way. |
-| **`DEFAULT_VEO_MODEL_NAME`** | `gemini-omni-1.2-flash` | The default video model for every page (the name is kept so existing deploys still work). A `veo-*` name, such as `veo-3.1-fast-generate-001`, makes Veo the default again. |
+| **`DEFAULT_VEO_MODEL_NAME`** | *(unset)* | Pins the default video model for every page (the name is kept so existing deploys still work). Unset, the newest cost-effective model is used (today Gemini Omni 1.2 Flash). A `veo-*` name, such as `veo-3.1-fast-generate-001`, makes Veo the default again. |
 | **`CHARACTER_CONSISTENCY_VEO_MODEL`** | `gemini-omni-1.2-flash` | Video model for the Character Consistency workflow. A `veo-*` name switches it back to Veo. |
 | **`VEO_LOCATION`** | `us-central1` | Region for GA Veo API calls. |
 | **`PREVIEW_LOCATION`** | `global` | Region for Preview Veo API calls (models with "preview" in their name). |
@@ -161,7 +164,7 @@ Configuration for the Lyria music generation model.
 | :--- | :--- | :--- |
 | **`LYRIA_LOCATION`** | `us-central1` | Region for Lyria API calls. |
 | **`LYRIA_MODEL_VERSION`** | `lyria-002` | The Lyria 2 endpoint id (used only when Lyria 2 is picked; Lyria 3 uses the Interactions API). |
-| **`LYRIA_DEFAULT_MODEL`** | `3-pro-preview` | The Music page's preselected model: `3-pro-preview` (Lyria 3 Pro, newest), `3-clip-preview` (Lyria 3 Clip) or `2` (Lyria 2). |
+| **`LYRIA_DEFAULT_MODEL`** | *(unset)* | Pins the default music model: `3-clip-preview` (Lyria 3 Clip), `3-pro-preview` (Lyria 3 Pro) or `2` (Lyria 2). Unset, the newest cost-effective one is used (today Lyria 3 Clip). |
 | **`LYRIA_PROJECT_ID`** | `PROJECT_ID` | Project ID for Lyria quota. |
 
 ## 💾 Storage & Database (Firebase/GCS)

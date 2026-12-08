@@ -124,6 +124,9 @@ class Default:
     # Newest Gemini text model (Gemini 4 Neon; served from GEMINI_LOCATION=global).
     MODEL_ID: str = os.environ.get("MODEL_ID", "gemini-4-neon")
     INIT_VERTEX: bool = True
+    # Pins the image default when set. Unset, the default is the newest
+    # cost-effective image model (config/model_rank.py); this value is only
+    # the last fallback.
     GEMINI_IMAGE_GEN_MODEL: str = os.environ.get(
         "GEMINI_IMAGE_GEN_MODEL",
         "gemini-nano-banana-2.1",
@@ -204,8 +207,9 @@ class Default:
     # upstream merges: set SHOW_VEO_MODELS=true to list Veo in the video model
     # pickers again (a ?veo_model= deep link to a Veo model always works).
     SHOW_VEO_MODELS: bool = os.environ.get("SHOW_VEO_MODELS", "false").lower() == "true"
-    # The default video model for every page (name kept so existing deploys
-    # work). A veo-* name makes Veo the default again.
+    # Pins the default video model for every page when set (name kept so
+    # existing deploys work); a veo-* name makes Veo the default again.
+    # Unset: the newest cost-effective video model (config/model_rank.py).
     DEFAULT_VEO_MODEL_NAME: str = os.environ.get(
         "DEFAULT_VEO_MODEL_NAME",
         "gemini-omni-1.2-flash",
@@ -285,10 +289,9 @@ class Default:
     LYRIA_LOCATION: str = os.environ.get("LYRIA_LOCATION", "us-central1")
     # Endpoint id for the Lyria 2 predict path only (Lyria 3 uses Interactions).
     LYRIA_MODEL_VERSION: str = os.environ.get("LYRIA_MODEL_VERSION", "lyria-002")
-    # The Music page's preselected model (a config.lyria_models version_id).
-    # Lyria 3 Pro is the newest; set 3-clip-preview or 2 if your project lacks
-    # Lyria 3 Pro access.
-    LYRIA_DEFAULT_MODEL: str = os.environ.get("LYRIA_DEFAULT_MODEL", "3-pro-preview")
+    # Pins the Music default (a config.lyria_models version_id or model name).
+    # Unset: the newest cost-effective Lyria model (config/model_rank.py).
+    LYRIA_DEFAULT_MODEL: str = os.environ.get("LYRIA_DEFAULT_MODEL", "")
     LYRIA_PROJECT_ID: str = os.environ.get("LYRIA_PROJECT_ID", PROJECT_ID)
     MEDIA_BUCKET: str = os.environ.get("MEDIA_BUCKET", _BUCKET_BASE)
 
@@ -539,7 +542,7 @@ def load_about_page_config():
         return None
 
     try:
-        with open(config_path) as f:
+        with open(config_path, encoding="utf-8") as f:
             content = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return None

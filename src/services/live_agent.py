@@ -576,6 +576,7 @@ class LiveCall:
             aspect_ratio=aspect_ratio,
             source=source,
             params=params,
+            feature="live",
         )
         # Show the work: go to the studio, type the prompt, point at Generate.
         await self.ui(

@@ -549,6 +549,9 @@ def _model_hint(model_id: str) -> str:
 
 def _veo_chips(state: PageState):
     """Setting chips in the composer row, driven by the selected model."""
+    from services.studio_options import model_hints, with_badge
+
+    badges = model_hints("video")  # "Recommended", "2× cost" (audit M1)
     lim = limits(state.veo_model, state.veo_mode)
     if not lim:
         return
@@ -558,7 +561,7 @@ def _veo_chips(state: PageState):
         icon="model",
         value=state.veo_model,
         options=chip_options(
-            (m, model_display_name(m), _model_hint(m))
+            (m, model_display_name(m), with_badge(badges.get(m, ""), _model_hint(m)))
             for m in studio_model_ids(state.veo_model)
         ),
         on_change=on_chip_veo_model,

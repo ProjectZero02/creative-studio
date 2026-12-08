@@ -27,7 +27,7 @@ MODEL_ID = re.compile(
     r"^(gemini|veo|imagen|lyria|chirp|virtual-try-on)-[a-z0-9.]+(-[a-z0-9.]+)*$"
 )
 # Ids in config that are not billable model calls.
-NOT_MODELS = {"gemini-2"}
+NOT_MODELS = {"gemini-2", "gemini-tts"}  # gemini-tts is a model family name
 
 EXPECTED_KIND = [
     ("veo", "video"),
@@ -148,12 +148,13 @@ def test_usage_page_alerts_list_drift_and_unpriced_models(monkeypatch):
     )
     summary = {
         "models": [
-            {"model": "mystery-1", "unpriced": 2},
+            {"model": "mystery-1", "unpriced": 2, "features": ["home_chat"]},
             {"model": "lyria-002", "unpriced": 0},
         ]
     }
     assert usage_page._alerts(summary) == {
         "missing": ["A"],
         "changed": [{"sku": "B", "book": 1.0, "catalog": 1.2}],
-        "unpriced": ["mystery-1"],
+        # A real gap names the product it came from (audit U3).
+        "unpriced": [{"model": "mystery-1", "features": ["home_chat"]}],
     }

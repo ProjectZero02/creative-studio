@@ -89,5 +89,108 @@
             "title": "Object Rotation",
             "description": "The Object Rotation feature allows you to generate a seamless 360-degree video of a product starting from a single image. It uses Gemini Image Generation to extrapolate missing views (back, left, right) and then uses Veo to stitch them together into a smooth rotating video."
         }
-    ]
+    ],
+    "overview": {
+        "title": "About Creative Studio",
+        "title_ar": "حول Creative Studio",
+        "introduction": "Creative Studio brings Google's generative media models on Gemini Enterprise Agent Platform into one place: images, video, music, voice and whole films. Everything you make is saved in your own Google Cloud project.\n\nIt is built on the open-source [GenMedia Creative Studio](https://github.com/GoogleCloudPlatform/genmedia-creative-studio) project.",
+        "introduction_ar": "يجمع Creative Studio نماذج Google للوسائط التوليدية على Gemini Enterprise Agent Platform في مكان واحد: الصور والفيديو والموسيقى والصوت والأفلام الكاملة. يُحفظ كل ما تنشئه في مشروعك الخاص على Google Cloud.\n\nوهو مبني على مشروع [GenMedia Creative Studio](https://github.com/GoogleCloudPlatform/genmedia-creative-studio) مفتوح المصدر.",
+        "sections": [
+            {
+                "route": "/home",
+                "title": "Home",
+                "title_ar": "الرئيسية",
+                "description": "Chat with Gemini to make anything: describe an image, a video, a song or a voice-over, attach references, and keep the results in chats and projects.",
+                "description_ar": "تحدّث مع Gemini لإنشاء أي شيء: صِف صورة أو فيديو أو أغنية أو تعليقًا صوتيًا، وأرفق مراجع، واحتفظ بالنتائج في المحادثات والمشاريع."
+            },
+            {
+                "route": "/nano-banana",
+                "title": "Image Studio",
+                "title_ar": "استوديو الصور",
+                "description": "Create and edit images with the Nano Banana models (Gemini Image): many shapes, reference pictures, and edits in plain words.",
+                "description_ar": "أنشئ الصور وعدّلها بنماذج Nano Banana (Gemini Image): أشكال متعددة، وصور مرجعية، وتعديلات بكلمات بسيطة."
+            },
+            {
+                "route": "/veo",
+                "title": "Video Studio",
+                "title_ar": "استوديو الفيديو",
+                "description": "Make videos with Gemini Omni and Veo 3.1: from a prompt, from a picture, between two frames, or by extending a clip.",
+                "description_ar": "أنشئ مقاطع الفيديو باستخدام Gemini Omni و Veo 3.1: من وصف، أو من صورة، أو بين لقطتين، أو بتمديد مقطع."
+            },
+            {
+                "route": "/lyria",
+                "title": "Music",
+                "title_ar": "الموسيقى",
+                "description": "Compose music with Lyria from a description of the mood, style and instruments.",
+                "description_ar": "ألّف الموسيقى باستخدام Lyria من وصف للحالة والأسلوب والآلات."
+            },
+            {
+                "route": "/voice",
+                "title": "Voice",
+                "title_ar": "الصوت",
+                "description": "Turn text into natural speech with Gemini TTS: pick a voice, set the style and pace, and add more than one speaker.",
+                "description_ar": "حوّل النص إلى كلام طبيعي باستخدام Gemini TTS: اختر صوتًا، وحدّد الأسلوب والسرعة، وأضف أكثر من متحدث."
+            },
+            {
+                "route": "/story",
+                "title": "Film Studio",
+                "title_ar": "استوديو الأفلام",
+                "description": "Write a short film with Gemini, then generate its scenes, voices and music, and edit it step by step.",
+                "description_ar": "اكتب فيلمًا قصيرًا مع Gemini، ثم أنشئ مشاهده وأصواته وموسيقاه، وعدّله خطوة بخطوة."
+            },
+            {
+                "route": "/library",
+                "title": "Library",
+                "title_ar": "المكتبة",
+                "description": "Everything you have made, in one place, to find, download or reuse.",
+                "description_ar": "كل ما أنشأته في مكان واحد، لتجده أو تنزّله أو تعيد استخدامه."
+            },
+            {
+                "route": "/brand",
+                "title": "My brand",
+                "title_ar": "علامتي التجارية",
+                "description": "Save your logos, colours and tone once, and apply them to films and images.",
+                "description_ar": "احفظ شعاراتك وألوانك ونبرتك مرة واحدة، وطبّقها على الأفلام والصور."
+            },
+            {
+                "route": "/usage",
+                "title": "Usage",
+                "title_ar": "الاستخدام",
+                "description": "What you generated and an estimate of what it cost.",
+                "description_ar": "ما أنشأته وتقدير لتكلفته."
+            },
+            {
+                "route": "/fashion",
+                "admin": true,
+                "title": "Fashion",
+                "title_ar": "الأزياء",
+                "description": "Demo: dress a model in any piece of clothing, or style a whole look from a catalog.",
+                "description_ar": "عرض تجريبي: ألبِس عارضًا أي قطعة ملابس، أو نسّق إطلالة كاملة من كتالوج."
+            },
+            {
+                "route": "/object-rotation",
+                "admin": true,
+                "title": "Product 360",
+                "title_ar": "المنتج 360°",
+                "description": "Demo: turn one product photo into four views and a 360 video.",
+                "description_ar": "عرض تجريبي: حوّل صورة منتج واحدة إلى أربع زوايا وفيديو 360."
+            },
+            {
+                "route": "/interior_design",
+                "admin": true,
+                "title": "Interiors",
+                "title_ar": "التصميم الداخلي",
+                "description": "Demo: from a floor plan to a 3D view, then restyle each room.",
+                "description_ar": "عرض تجريبي: من مخطط الطابق إلى منظر ثلاثي الأبعاد، ثم أعد تصميم كل غرفة."
+            },
+            {
+                "route": "/starter-pack",
+                "admin": true,
+                "title": "Brand kit",
+                "title_ar": "حزمة العلامة",
+                "description": "Demo: build a set of on-brand images from a logo and a few references.",
+                "description_ar": "عرض تجريبي: أنشئ مجموعة صور تناسب علامتك من شعار وبعض المراجع."
+            }
+        ]
+    }
 }

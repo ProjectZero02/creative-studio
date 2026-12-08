@@ -68,6 +68,7 @@ from components.shop_the_look.model_selection import model_selection
 from components.shop_the_look.results_display import results_display
 from components.snackbar import snackbar
 from components.veo_button.veo_button import veo_button
+from components.demo_gate import refused as demo_refused
 from state.shop_the_look_state import PageState as LookState
 from state.state import AppState
 
@@ -163,6 +164,8 @@ def shop_the_look_page():
 
 
 def fashion_content():
+    if demo_refused("fashion"):
+        return
     state = me.state(FashionState)
     with page_scaffold(page_name="fashion"):  # pylint: disable=E1129
         with page_frame():  # pylint: disable=E1129
