@@ -28,6 +28,7 @@ from common.metadata import (
     matches_type_filters,
     get_media_for_page,
     get_media_item_by_id,
+    raw_view,
 )
 from common.utils import (
     create_display_url,
@@ -941,7 +942,7 @@ def render_default_detail_dialog(item: MediaItem):
         metadata_json=json.dumps(metadata),
         id=item.id,
         raw_metadata_json=json.dumps(
-            asdict(item),
+            raw_view(item),
             indent=2,
             default=json_default_serializer,
         ),

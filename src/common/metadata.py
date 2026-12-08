@@ -163,6 +163,70 @@ class MediaItem:
             self.grounding_info = json.dumps(self.grounding_info)
 
 
+# Fields shown first in the Library's raw view, in this order; the rest
+# follow alphabetically.
+RAW_FIRST = (
+    "id",
+    "status",
+    "timestamp",
+    "user_email",
+    "model",
+    "mode",
+    "mime_type",
+    "prompt",
+    "original_prompt",
+    "rewritten_prompt",
+    "gcsuri",
+    "gcs_uris",
+    "thumbnail_uri",
+    "aspect",
+    "resolution",
+    "image_size",
+    "duration",
+    "generation_time",
+    "error_message",
+)
+# Stored as JSON text (Firestore state limits); shown as JSON objects.
+_JSON_TEXT_FIELDS = ("grounding_info", "audio_analysis")
+
+
+def _has_value(value) -> bool:
+    return value is not None and value != "" and value != [] and value != {}
+
+
+def stored_fields(item: MediaItem) -> dict:
+    """``item``'s fields that hold a value (what is worth storing).
+
+    The dataclass has fields for every studio, so most are empty on any one
+    item. ``raw_data`` is load-time scratch space and is never stored.
+    """
+    data = asdict(item)
+    data.pop("raw_data", None)
+    return {k: v for k, v in data.items() if _has_value(v)}
+
+
+def raw_view(item: MediaItem) -> dict:
+    """The Library's "Raw data" for an item: only fields with a value, key
+    fields first, and JSON text fields shown as objects."""
+    data = stored_fields(item)
+    # False is a value, but enhanced_prompt_used=False on every item says nothing.
+    if data.get("enhanced_prompt_used") is False:
+        data.pop("enhanced_prompt_used")
+    for key in _JSON_TEXT_FIELDS:
+        if isinstance(data.get(key), str):
+            try:
+                parsed = json.loads(data[key])
+            except ValueError:
+                continue
+            if _has_value(parsed):
+                data[key] = parsed
+            else:
+                data.pop(key)
+    first = [k for k in RAW_FIRST if k in data]
+    rest = sorted(k for k in data if k not in RAW_FIRST)
+    return {k: data[k] for k in first + rest}
+
+
 def add_media_item_to_firestore(item: MediaItem):
     """Creates or updates a MediaItem in Firestore.
     If item.id is None, a new document is created with a Firestore-generated ID.
