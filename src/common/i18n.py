@@ -516,6 +516,8 @@ EN: dict[str, str] = {
     "studio.model.recommended": "Recommended",
     "studio.model.cost": "{figure} cost",
     "studio.model.cost_notice": "This model costs about {figure} the recommended one.",
+    "voice.gender.female": "Female",
+    "voice.gender.male": "Male",
     # Voice styles (config/gemini_tts.py GEMINI_TTS_VOICE_STYLES)
     "voice.style.soft": "Soft",
     "voice.style.friendly": "Friendly",
@@ -1097,6 +1099,8 @@ AR: dict[str, str] = {
     "studio.model.recommended": "موصى به",
     "studio.model.cost": "تكلفة {figure}",
     "studio.model.cost_notice": "تكلفة هذا النموذج نحو {figure} من النموذج الموصى به.",
+    "voice.gender.female": "أنثى",
+    "voice.gender.male": "ذكر",
     # Voice styles
     "voice.style.soft": "ناعم",
     "voice.style.friendly": "ودود",

@@ -59,14 +59,29 @@ def voice_style(name: str) -> str:
     return GEMINI_TTS_VOICE_STYLES.get(name, "")
 
 
+def voice_gender(name: str) -> str:
+    """"Female" or "Male" in the site language, or "" for an unknown voice."""
+    from common.i18n import tr
+    from config.gemini_tts import GEMINI_TTS_VOICE_GENDERS
+
+    gender = GEMINI_TTS_VOICE_GENDERS.get(name, "")
+    return tr(f"voice.gender.{gender.lower()}", gender) if gender else ""
+
+
+def voice_label(name: str) -> str:
+    """The name with its gender, for pickers without a hint ("Kore · Female")."""
+    gender = voice_gender(name)
+    return f"{name} · {gender}" if gender else name
+
+
 def voice_hint(name: str) -> str:
-    """The voice's style in the site language, for a picker hint ("" if none)."""
-    style = voice_style(name)
-    if not style:
-        return ""
+    """Gender and style in the site language, for a picker hint
+    ("Female · Firm"), or "" if neither is known."""
     from common.i18n import tr
 
-    return tr(f"voice.style.{style.lower()}", style)
+    style = voice_style(name)
+    parts = [voice_gender(name), tr(f"voice.style.{style.lower()}", style) if style else ""]
+    return " · ".join(p for p in parts if p)
 DEFAULT_VOICE = "Kore"
 DEFAULT_SECOND_VOICE = "Puck"
 DEFAULT_LANGUAGE = "en-US"
