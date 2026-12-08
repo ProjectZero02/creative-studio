@@ -61,6 +61,8 @@ const ICON = {
   send: 'M4 12l1.4 1.4L11 7.8V20h2V7.8l5.6 5.6L20 12l-8-8z',
   mic: 'M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z',
   stop: 'M7 7h10v10H7z',
+  people: ['M9 4.75a3.25 3.25 0 1 1 0 6.5 3.25 3.25 0 0 1 0-6.5z', 'M3.25 19.25c0-3 2.6-5.25 5.75-5.25s5.75 2.25 5.75 5.25',
+    'M15.5 5a3 3 0 0 1 0 6', 'M17.25 14.25c2.1.5 3.5 2.3 3.5 5'],
   undo: 'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z',
   plus: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z',
   close: 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z',
@@ -192,6 +194,7 @@ class GmHomeChat extends LitElement {
     navEvent: { type: String },
     _msgs: { state: true },
     _jobs: { state: true },
+    _shared: { state: true }, // someone else's chat, view only: { owner, name }
     _busy: { state: true },
     _listening: { state: true },
     _files: { state: true },
@@ -254,6 +257,7 @@ class GmHomeChat extends LitElement {
     this._menu = null; // open dropdown: { id, x, y, w, up, items }
     this._adv = false; // the Advanced panel behind "+"
     this._thinking = null; // live steps while the chat works: { steps, start }
+    this._shared = null;
     const kept = load(STORE, {});
     this._chatId = kept.chatId || ''; // saved chat id ('' until the first send)
     this._projectId = kept.projectId || ''; // project for a new chat
@@ -483,7 +487,7 @@ class GmHomeChat extends LitElement {
   }
 
   _afterUpdate(changed) {
-    if (changed.has('_msgs') || changed.has('_jobs') || changed.has('_panel')) {
+    if ((changed.has('_msgs') || changed.has('_jobs') || changed.has('_panel')) && !this._shared) {
       save(STORE, { msgs: this._msgs, jobs: this._jobs, chatId: this._chatId, projectId: this._projectId, panel: this._panel, panelClosed: this._panelClosed });
       if (!this._loading && this._msgs.length) this._queueSave();
       // Keep the newest message in view: scroll the page's scroller to the end.
@@ -497,6 +501,7 @@ class GmHomeChat extends LitElement {
   // ---------------------------------------------------------------- sending
 
   async _send(text) {
+    if (this._shared) return; // view only
     const typed = (text ?? this._ta?.value ?? '').trim();
     const files = this._files.filter((f) => f.handle);
     if ((!typed && !files.length) || this._busy || this._files.some((f) => f.busy)) return;
@@ -591,6 +596,7 @@ class GmHomeChat extends LitElement {
 
   /** A mode is on: start that job with exactly the settings shown (no chat model). */
   async _make(kind, typed, files) {
+    if (this._shared) return; // view only
     const S = this._s;
     const label = this._kindLabel(kind);
     if (!typed && kind !== 'video') {
@@ -853,6 +859,7 @@ class GmHomeChat extends LitElement {
       this._resetting = false;
     }
     this._loading = true;
+    this._shared = null;
     this._msgs = [];
     this._jobs = {};
     this._chatId = '';
@@ -917,7 +924,7 @@ class GmHomeChat extends LitElement {
   }
 
   async _persistNow() {
-    if (!this._msgs.length) return;
+    if (!this._msgs.length || this._shared) return;
     const messages = this._msgs.map((m) => ({
       role: m.role, text: m.text || '', images: (m.images || []).filter((u) => u && !String(u).startsWith('blob:')),
       jobs: (m.jobs || []).map((id) => this._snapshot(typeof id === 'string' ? id : id.id)), ask: m.ask || null, meta: m.meta || '', trace: m.trace || [], took: m.took || 0,
@@ -957,9 +964,15 @@ class GmHomeChat extends LitElement {
     if (this._saveTimer) { clearTimeout(this._saveTimer); this._saveTimer = null; await this._persist(); }
     else if (this._saving) { try { await this._saving; } catch (_) { /* ignore */ } }
     let chat = null;
+    let shared = null;
     try {
       const r = await fetch(`/api/chats/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
-      if (r.ok) chat = (await r.json()).chat;
+      if (r.ok) {
+        const body = await r.json();
+        chat = body.chat;
+        // A colleague's chat shared with us: show it, never save or add to it.
+        if (body.access === 'view') shared = { owner: body.owner || '', name: body.owner_name || body.owner || '' };
+      }
     } catch (_) { /* below */ }
     if (!chat) { this._newChat(); return; }
     clearTimeout(this._timer);
@@ -973,15 +986,22 @@ class GmHomeChat extends LitElement {
       });
       return { role: m.role, text: m.text, images: m.images || [], jobs: ids, ask: m.ask || undefined, meta: m.meta || '', trace: m.trace || [], took: m.took || 0 };
     });
+    this._shared = shared;
     this._chatId = chat.id;
     this._newId = '';
-    this._projectId = chat.project_id || '';
+    this._projectId = shared ? '' : (chat.project_id || '');
     this._jobs = jobs;
     this._panelClosed = false;
     this._panel = Object.keys(jobs).length > 0 && !this._phone();
     this._msgs = msgs;
     this._setUrl(chat.id);
     this._announce();
+    if (shared) {
+      // The jobs ran for the owner: show them as saved, without polling.
+      await this.updateComplete;
+      this._loading = false;
+      return;
+    }
     // Give the studio chat the earlier turns, so "make a video from image 1" still works.
     try {
       await fetch('/api/chat/load', {
@@ -1690,6 +1710,7 @@ class GmHomeChat extends LitElement {
     const name = (j.handle || '').replace(/^./, (c) => c.toUpperCase());
     const running = j.status !== 'done' && j.status !== 'failed';
     const isStory = j.kind === 'story';
+    const own = !this._shared; // a shared chat keeps Download only
     return html`
       <div class="job ${j.status}" aria-live="polite">
         <div class="job-head">
@@ -1702,12 +1723,12 @@ class GmHomeChat extends LitElement {
         ${this._progress(j)}
         ${j.status === 'failed' ? html`<p class="job-error">${j.error || ''}</p>` : nothing}
         ${j.status === 'done' || j.status === 'failed' ? html`<div class="job-actions">
-          ${isStory ? this._filmButtons(j, 'act') : nothing}
+          ${isStory && own ? this._filmButtons(j, 'act') : nothing}
           ${j.status === 'done' && j.display_url && !isStory ? html`<a class="act" href=${j.display_url} download target="_blank" rel="noopener">${svg(ICON.download, 18)}${S.download || 'Download'}</a>` : nothing}
-          ${j.status === 'done' && j.kind === 'image' ? html`<button class="act" type="button" @click=${() => this._prefill(`${S.edit_prefix || 'Edit'} ${j.handle}: `)}>${svg(ICON.edit, 18)}${S.edit || 'Edit'}</button>` : nothing}
-          ${j.status === 'done' && j.kind === 'image' ? html`<button class="act" type="button" @click=${() => this._animate(j)}>${svg(ICON.spark, 18)}${S.animate || 'Animate'}</button>` : nothing}
-          ${j.status === 'done' ? (() => { const href = this._studio(j); return html`<a class="act" href=${href} @click=${(e) => this._openStudio(e, href)}>${svg(ICON.open, 18)}${isStory ? (S.open_film || 'Open in Film Studio') : (S.open || 'Open in Library')}</a>`; })() : nothing}
-          ${j.status === 'failed' ? html`<button class="act" type="button" @click=${() => this._retry(j)}>${svg(ICON.retry, 18)}${S.retry || 'Try again'}</button>` : nothing}
+          ${own && j.status === 'done' && j.kind === 'image' ? html`<button class="act" type="button" @click=${() => this._prefill(`${S.edit_prefix || 'Edit'} ${j.handle}: `)}>${svg(ICON.edit, 18)}${S.edit || 'Edit'}</button>` : nothing}
+          ${own && j.status === 'done' && j.kind === 'image' ? html`<button class="act" type="button" @click=${() => this._animate(j)}>${svg(ICON.spark, 18)}${S.animate || 'Animate'}</button>` : nothing}
+          ${own && j.status === 'done' ? (() => { const href = this._studio(j); return html`<a class="act" href=${href} @click=${(e) => this._openStudio(e, href)}>${svg(ICON.open, 18)}${isStory ? (S.open_film || 'Open in Film Studio') : (S.open || 'Open in Library')}</a>`; })() : nothing}
+          ${own && j.status === 'failed' ? html`<button class="act" type="button" @click=${() => this._retry(j)}>${svg(ICON.retry, 18)}${S.retry || 'Try again'}</button>` : nothing}
         </div>` : nothing}
       </div>`;
   }
@@ -1816,7 +1837,8 @@ class GmHomeChat extends LitElement {
     const running = j.status !== 'done' && j.status !== 'failed';
     const done = j.status === 'done';
     const isStory = j.kind === 'story';
-    const canDrag = done && j.kind === 'image' && !!j.display_url;
+    const own = !this._shared; // a shared chat keeps Download only
+    const canDrag = own && done && j.kind === 'image' && !!j.display_url;
     const state = running ? (S.making || 'Making…') : j.status === 'failed' ? (S.failed || 'Failed') : j.sample ? (S.sample || 'Test Mode: sample result') : (S.ready || 'Ready');
     const href = done ? this._studio(j) : '';
     return html`
@@ -1828,14 +1850,14 @@ class GmHomeChat extends LitElement {
         ${isStory ? this._storySteps(j) : nothing}
         ${j.status === 'failed' && j.error ? html`<p class="pj-error">${j.error}</p>` : nothing}
         ${done || j.status === 'failed' ? html`<div class="pj-acts">
-          ${isStory ? this._filmButtons(j, 'pa') : nothing}
-          ${done && j.kind === 'image' ? html`<button class="pa" type="button" @click=${() => this._animate(j)}>${svg(ICON.spark, 16)}${S.animate || 'Animate'}</button>
+          ${isStory && own ? this._filmButtons(j, 'pa') : nothing}
+          ${own && done && j.kind === 'image' ? html`<button class="pa" type="button" @click=${() => this._animate(j)}>${svg(ICON.spark, 16)}${S.animate || 'Animate'}</button>
             <button class="pa" type="button" @click=${() => this._useRef(j)} title=${S.reference_tip || 'Use as a reference in your next message'}>${svg(ICON.plus, 16)}${S.reference || 'Reference'}</button>` : nothing}
           ${done && j.display_url && !isStory ? html`<a class="pa icon" href=${j.display_url} download target="_blank" rel="noopener" aria-label=${S.download || 'Download'} title=${S.download || 'Download'}>${svg(ICON.download, 18)}</a>` : nothing}
-          ${done ? html`<a class="pa ${isStory ? '' : 'icon'}" href=${href} @click=${(e) => this._openStudio(e, href)}
+          ${own && done ? html`<a class="pa ${isStory ? '' : 'icon'}" href=${href} @click=${(e) => this._openStudio(e, href)}
               aria-label=${isStory ? (S.open_film || 'Open in Film Studio') : (S.open || 'Open in Library')}
               title=${isStory ? (S.open_film || 'Open in Film Studio') : (S.open || 'Open in Library')}>${svg(ICON.open, 18)}${isStory ? (S.open_short || 'Open') : nothing}</a>` : nothing}
-          ${j.status === 'failed' ? html`<button class="pa" type="button" @click=${() => this._retry(j)}>${svg(ICON.retry, 16)}${S.retry || 'Try again'}</button>` : nothing}
+          ${own && j.status === 'failed' ? html`<button class="pa" type="button" @click=${() => this._retry(j)}>${svg(ICON.retry, 16)}${S.retry || 'Try again'}</button>` : nothing}
         </div>` : nothing}
       </li>`;
   }
@@ -1868,6 +1890,18 @@ class GmHomeChat extends LitElement {
         </div>
         <ul class="jobs-list">${[...all].reverse().map((j) => this._panelJob(j))}</ul>
       </aside>`;
+  }
+
+  /** In place of the prompt box on a chat shared with us. */
+  _sharedBar() {
+    const S = this._s;
+    const s = this._shared;
+    return html`<div class="shared-bar" role="status">
+      <span class="shared-icon">${svg(ICON.people, 20)}</span>
+      <span class="shared-text"><strong>${String(S.shared_by || 'Shared by {name}').replace('{name}', s.name || s.owner)}</strong>
+        <span class="shared-sep" aria-hidden="true">\u00b7</span>${S.view_only || 'View only'}
+        <span class="shared-note">${S.view_note || 'Only its owner can add to this chat.'}</span></span>
+    </div>`;
   }
 
   _thread() {
@@ -1958,10 +1992,11 @@ class GmHomeChat extends LitElement {
           </section>`}
         <div class="dock">
           ${chatting ? this._jobsPill('inline') : nothing}
+          ${this._shared && chatting ? this._sharedBar() : html`
           ${chatting ? nothing : this._path()}
           ${this._advPanel()}
           ${this._box()}
-          ${this._settingsRow()}
+          ${this._settingsRow()}`}
           ${chatting ? nothing : this._cards()}
         </div>
       </div>
@@ -2483,6 +2518,14 @@ class GmHomeChat extends LitElement {
     .jobs-pill:hover { filter: brightness(1.08); }
     /* Phones: the closed panel's pill sits above the box, over the thread, in the box's fill. */
     .jobs-pill.inline { display: none; position: static; align-self: flex-start; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); }
+    .dock-top { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; }
+    .shared-bar { align-self: stretch; display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 24px;
+      background: var(--gm-panel, #1d1f25); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.22); color: var(--sys-on-surface, #e8eaed); font-size: 14px; line-height: 1.4; }
+    .shared-icon { display: inline-flex; flex: none; color: var(--sys-primary, #8ab4f8); }
+    .shared-text { min-width: 0; }
+    .shared-text strong { font-weight: 600; unicode-bidi: plaintext; }
+    .shared-sep { margin: 0 6px; color: var(--sys-on-surface-variant, #9aa0a6); }
+    .shared-note { display: block; font-size: 12.5px; color: var(--sys-on-surface-variant, #9aa0a6); }
     @media (max-width: 760px) {
       .jobs { top: auto; bottom: 0; inset-inline: 0; width: auto; max-height: 72dvh; border-radius: 24px 24px 0 0; animation-name: sheet-in; }
       @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }

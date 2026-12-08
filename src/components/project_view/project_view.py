@@ -44,6 +44,9 @@ _STRINGS = {
     "open_chat": ("project.open_chat", "Open chat"),
     "download": ("project.download", "Download"),
     "close": ("project.close", "Close"),
+    "shared_by": ("project.shared_by", "Shared by {name}"),
+    "view_only": ("project.view_only", "View only"),
+    "shared_empty": ("project.shared_empty", "No chats in this project yet."),
 }
 
 
