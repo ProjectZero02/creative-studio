@@ -234,7 +234,9 @@ def add_media_item_to_firestore(item: MediaItem):
     """
     if local_media.enabled():
         # A local mock run has no Firestore: keep the item in a local file.
-        item.id = local_media.save(asdict(item), item.id)
+        # Same rule as Firestore below: a new item keeps only filled fields.
+        data = asdict(item) if item.id else stored_fields(item)
+        item.id = local_media.save(data, item.id)
         from common.studio_history import invalidate_owner_history
 
         invalidate_owner_history(item.user_email or "")
@@ -293,7 +295,16 @@ def add_media_item_to_firestore(item: MediaItem):
             doc_ref = db.collection(config.GENMEDIA_COLLECTION_NAME).document()
             if "id" in firestore_data:
                 del firestore_data["id"]
-            doc_ref.set(firestore_data)
+            # A new document stores only fields with a value: about 45 of the
+            # ~60 fields are empty on any one item. (An update keeps the full
+            # write, so a field can still be cleared.)
+            doc_ref.set(
+                {
+                    k: v
+                    for k, v in firestore_data.items()
+                    if _has_value(v) and k != "raw_data"
+                }
+            )
             # Set the new Firestore-generated ID back on the object
             item.id = doc_ref.id
             logger.info(
