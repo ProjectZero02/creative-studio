@@ -116,27 +116,78 @@ def is_empty(kit: dict | None) -> bool:
     return not (k["name"] or k["colors"] or k["tone"] or k["logo_uri"])
 
 
-_MARK_WORDS = (
-    r"logos?|wordmarks?|brand ?marks?|text|lettering|typography|slogans?"
-    r"|taglines?|headlines?|labels?|signage|brand names?"
+# Logo and text are judged apart: "add our logo, no text" wants one and
+# refuses the other. Arabic words may carry attached prefixes (و ب ل ال)
+# and suffixes (نا ها ات), so they are bounded by "not an Arabic letter"
+# instead of \b.
+_AR = "\u0600-\u06ff"
+_AR_PRE = "(?:[وف])?(?:[بلك])?(?:ال|ل)?"
+_AR_SUF = "(?:نا|ها|ه|كم|ي|ات)?"
+
+
+def _words(english: str, arabic: str) -> str:
+    return (
+        rf"(?:\b(?:{english})\b"
+        rf"|(?<![{_AR}]){_AR_PRE}(?:{arabic}){_AR_SUF}(?![{_AR}]))"
+    )
+
+
+_LOGO = _words(
+    r"logos?|wordmarks?|brand ?marks?|emblems?|monograms?",
+    "شعار|لوغو|لوجو|لوقو",
 )
-_ASKS_FOR_MARKS = re.compile(rf"\b(?:{_MARK_WORDS})\b", re.IGNORECASE)
-# "no logo", "without any text", "don't add a logo", "logo-free", ...
-_REFUSES_MARKS = re.compile(
-    rf"\b(?:no|without|avoid|exclude|don'?t (?:add|include|show|put|use)|do not"
-    rf" (?:add|include|show|put|use))\b[^.!?\n]{{0,30}}?\b(?:{_MARK_WORDS})\b"
-    rf"|\b(?:logo|text)[- ]free\b",
-    re.IGNORECASE,
+_TEXT = _words(
+    r"text|lettering|typography|slogans?|taglines?|headlines?|labels?"
+    r"|signage|brand names?|captions?|writing|words",
+    "نص|نصوص|كتابة|كتابات|عبارة|عبارات|عنوان|كلمات|حروف",
 )
+# A refusal word, then the rest of its clause up to the mark it refuses:
+# "no logo", "without any text", "logo-free", "بدون شعار", "لا تكتب نصا".
+# A comma, full stop or a turn ("but", "add", "with") ends the clause, so
+# "no text, add our logo" refuses the text only.
+_NO = _words(
+    r"no|not|without|avoid|exclude|remove|never"
+    r"|don'?t (?:add|include|show|put|use|write)"
+    r"|do not (?:add|include|show|put|use|write)",
+    "بدون|دون|بلا|بغير|من غير|لا تضف|لا تضيف|لا تضع|لا تكتب|لا تستخدم|لا تظهر"
+    "|لا|ولا|احذف|أزل|ازل|إزالة",
+)
+_TURN = _words(
+    r"but|add|include|show|put|use|with|plus|keep|place|write",
+    "لكن|مع|أضف|اضف|ضع|اكتب|استخدم|أظهر|اظهر",
+)
+_CLAUSE = rf"(?:(?!{_TURN})[^.,;:!?\n،؛]){{0,30}}?"
+
+
+def _refused(mark: str) -> re.Pattern:
+    return re.compile(
+        rf"{_NO}{_CLAUSE}{mark}|{mark}[- ]free\b",
+        re.IGNORECASE,
+    )
+
+
+_REFUSES_LOGO = _refused(_LOGO)
+_REFUSES_TEXT = _refused(_TEXT)
+_ASKS_LOGO = re.compile(_LOGO, re.IGNORECASE)
+_ASKS_TEXT = re.compile(_TEXT, re.IGNORECASE)
+
+
+def wants_logo(prompt: str) -> bool:
+    """Does the prompt ask for a logo? Silence or a "no logo" means no."""
+    prompt = prompt or ""
+    return not _REFUSES_LOGO.search(prompt) and bool(_ASKS_LOGO.search(prompt))
+
+
+def wants_text(prompt: str) -> bool:
+    """Does the prompt ask for text (a headline, slogan, label...)?"""
+    prompt = prompt or ""
+    return not _REFUSES_TEXT.search(prompt) and bool(_ASKS_TEXT.search(prompt))
 
 
 def wants_marks(prompt: str) -> bool:
-    """Does the prompt ask for a logo or text? Silence or a "no logo"
-    means no: the brand never adds marks on its own."""
-    prompt = prompt or ""
-    if _REFUSES_MARKS.search(prompt):
-        return False
-    return bool(_ASKS_FOR_MARKS.search(prompt))
+    """Does the prompt ask for a logo or text? The brand never adds marks
+    on its own."""
+    return wants_logo(prompt) or wants_text(prompt)
 
 
 def prompt_line(kit: dict | None, prompt: str = "", logo_attached: bool = False) -> str:
@@ -158,10 +209,17 @@ def prompt_line(kit: dict | None, prompt: str = "", logo_attached: bool = False)
         parts.append(f"Tone of voice: {k['tone']}.")
     if not parts and not k["logo_uri"]:
         return ""
-    if wants_marks(prompt):
-        whose = f"the {k['name']}" if k["name"] else "the brand's own"
-        logo = " (the attached brand logo, copied exactly)" if logo_attached else ""
-        parts.append(f"Any logo or text asked for uses {whose} name and logo{logo}.")
+    logo, text = wants_logo(prompt), wants_text(prompt)
+    whose = f"the {k['name']}" if k["name"] else "the brand's own"
+    attached = " (the attached brand logo, copied exactly)" if logo_attached else ""
+    if logo and text:
+        parts.append(f"Any logo or text asked for uses {whose} name and logo{attached}.")
+    elif logo:
+        parts.append(f"Any logo asked for is {whose} logo{attached}. Don't add other text.")
+    elif text:
+        if k["name"]:
+            parts.append(f"Any brand name in the text asked for is {k['name']}.")
+        parts.append("Don't add a logo.")
     else:
         parts.append("Don't add logos or text.")
     return " ".join(parts)
@@ -169,9 +227,9 @@ def prompt_line(kit: dict | None, prompt: str = "", logo_attached: bool = False)
 
 def logo_reference(prompt: str, brand: dict | None) -> str:
     """The brand logo to send as a reference image when the prompt asks for
-    a logo or text, else "" (stored logos only: gs://)."""
+    a logo, else "" (stored logos only: gs://)."""
     logo = clean(brand)["logo_uri"]
-    return logo if logo.startswith("gs://") and wants_marks(prompt) else ""
+    return logo if logo.startswith("gs://") and wants_logo(prompt) else ""
 
 
 def apply(prompt: str, brand: dict | None, logo_attached: bool = False) -> str:
