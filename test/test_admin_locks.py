@@ -130,3 +130,26 @@ def test_the_row_controls_are_locked_for_other_admins(store, monkeypatch):
     assert page._locked(UMA, ADA) is False
     assert page._locked(ADA, ADA) is False
     assert page._locked(BEA, OWNER) is False
+
+
+@pytest.mark.parametrize(
+    "email",
+    ["name@", "@company.com", "name", "name@company", "name@@company.com", "na me@company.com", " "],
+)
+def test_add_user_refuses_an_incomplete_email(store, monkeypatch, email):
+    page, state = _as(monkeypatch, OWNER)
+    before = len(store.list_users())
+    _run(page.on_add_email, SimpleNamespace(value=email))
+    state.add_password = generate_password()
+    _run(page.submit_add, SimpleNamespace(key=""))
+    assert state.add_error == page.t("admin.bad_email")
+    assert len(store.list_users()) == before
+
+
+def test_add_user_accepts_a_full_email(store, monkeypatch):
+    page, state = _as(monkeypatch, OWNER)
+    _run(page.on_add_email, SimpleNamespace(value="New.Person@Company.com"))
+    assert state.add_error == ""
+    state.add_password = generate_password()
+    _run(page.submit_add, SimpleNamespace(key=""))
+    assert store.get("new.person@company.com") is not None

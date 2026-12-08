@@ -45,6 +45,7 @@ from common.user_store import (
     normalize_email,
     public_user,
     super_admin_email,
+    valid_email,
 )
 from common.verified_identity import AUTH_MODE_SESSION, auth_mode
 from components.copy_button.copy_button import copy_button
@@ -195,7 +196,13 @@ def on_add_name(e: me.InputBlurEvent):
 
 
 def on_add_email(e: me.InputBlurEvent):
-    me.state(AdminUsersState).add_email = e.value
+    state = me.state(AdminUsersState)
+    state.add_email = e.value
+    # Say so as soon as the field is left, not after Add.
+    if e.value.strip() and not valid_email(e.value):
+        state.add_error = t("admin.bad_email")
+    elif state.add_error == t("admin.bad_email"):
+        state.add_error = ""
 
 
 def on_add_password(e: me.InputBlurEvent):
@@ -218,6 +225,10 @@ def new_add_password(e: me.ClickEvent):  # pylint: disable=unused-argument
 def submit_add(e: me.ClickEvent):  # pylint: disable=unused-argument
     state = me.state(AdminUsersState)
     if _guard(state) is None:
+        yield
+        return
+    if not valid_email(state.add_email):
+        state.add_error = t("admin.bad_email")
         yield
         return
     problem = password_problem(state.add_password)
