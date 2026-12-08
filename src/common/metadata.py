@@ -206,12 +206,20 @@ def stored_fields(item: MediaItem) -> dict:
 
 
 def raw_view(item: MediaItem) -> dict:
-    """The Library's "Raw data" for an item: only fields with a value, key
-    fields first, and JSON text fields shown as objects."""
-    data = stored_fields(item)
-    # False is a value, but enhanced_prompt_used=False on every item says nothing.
-    if data.get("enhanced_prompt_used") is False:
-        data.pop("enhanced_prompt_used")
+    """The Library's "Raw data" for an item: the document as stored.
+
+    It used to be the MediaItem class re-serialized, which listed all ~60
+    class fields whatever was stored, added defaults and dropped stored
+    fields the class doesn't know. Now it is ``raw_data`` (the stored
+    document, see ``keep_raw``) with its id. Older documents still hold the
+    nulls the old save wrote for every field; those are left out. Without
+    ``raw_data`` it falls back to the item's filled fields.
+    """
+    if item.raw_data:
+        data = {k: v for k, v in item.raw_data.items() if _has_value(v)}
+        data["id"] = item.id
+    else:
+        data = stored_fields(item)
     for key in _JSON_TEXT_FIELDS:
         if isinstance(data.get(key), str):
             try:
@@ -363,8 +371,14 @@ def field_names(dataclass_instance):
     return [f.name for f in dataclass_instance.__dataclass_fields__.values()]
 
 
-def _create_media_item_from_dict(doc_id: str, raw_item_data: dict) -> MediaItem:
-    """Helper to create a MediaItem from a Firestore document dictionary."""
+def _create_media_item_from_dict(
+    doc_id: str, raw_item_data: dict, keep_raw: bool = False
+) -> MediaItem:
+    """Helper to create a MediaItem from a Firestore document dictionary.
+
+    ``keep_raw`` keeps the stored document itself in ``raw_data`` (the
+    Library's Raw data tab), which lists only load the fields they need.
+    """
     if raw_item_data is None:
         return None
 
@@ -486,6 +500,8 @@ def _create_media_item_from_dict(doc_id: str, raw_item_data: dict) -> MediaItem:
         upscale_factor=raw_item_data.get("upscale_factor"),
         image_size=raw_item_data.get("image_size"),
     )
+    if keep_raw:
+        media_item.raw_data = dict(raw_item_data)
     return media_item
 
 
@@ -493,8 +509,11 @@ def get_media_item_by_id(
     item_id: str,
     *,
     caller_email: str | None = None,
+    keep_raw: bool = False,
 ) -> MediaItem | None:  # Assuming MediaItem class is defined/imported
     """Retrieve a media item by its Firestore document ID, scoped to its owner.
+
+    ``keep_raw`` also returns the stored document in ``raw_data``.
 
     This is a load-by-client-supplied-id path: ``item_id`` can originate from a
     client-controllable value (a Mesop ``WebEvent.key`` → ``selected_media_item_id``,
@@ -532,7 +551,7 @@ def get_media_item_by_id(
             owner = data.get("user_email")
             if owner and owner != caller and not config.SHARED_LIBRARY:
                 return None
-            return _create_media_item_from_dict(item_id, data)
+            return _create_media_item_from_dict(item_id, data, keep_raw)
         doc_ref = db.collection(config.GENMEDIA_COLLECTION_NAME).document(item_id)
         data = authz.authorize_read(
             doc_ref,
@@ -548,7 +567,7 @@ def get_media_item_by_id(
                 "(absent or caller not authorized)"
             )
             return None
-        return _create_media_item_from_dict(item_id, data)
+        return _create_media_item_from_dict(item_id, data, keep_raw)
     except Exception as e:
         logger.error(f"Error fetching media item by ID {item_id}: {e}")
         return None

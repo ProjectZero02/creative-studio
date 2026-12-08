@@ -641,7 +641,9 @@ def library_dialog(pagestate: PageState):
     # We only fetch and render the content if an item is selected.
     if pagestate.show_details_dialog and pagestate.selected_media_item_id:
         # FETCH ON DEMAND
-        item_to_display = get_media_item_by_id(pagestate.selected_media_item_id)
+        item_to_display = get_media_item_by_id(
+            pagestate.selected_media_item_id, keep_raw=True
+        )
 
         with lightbox_dialog(is_open=True, on_close=on_close_details_dialog):  # pylint: disable=E1129:not-context-manager
             if not item_to_display:
