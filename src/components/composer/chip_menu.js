@@ -146,15 +146,24 @@ class GmChipMenu extends LitElement {
   }
 
   // Always open downwards (never flip above the chip), and fit the height to
-  // the room below so the list scrolls inside itself. A chip right at the
-  // bottom still gets a usable list; the page itself is never scrolled.
+  // the room below so the list scrolls inside itself. A chip near the bottom
+  // still gets a usable list (at least 160px, never taller than the window):
+  // it slides up over the chip just enough to stay on screen, so every
+  // option can be reached. The page itself is never scrolled.
   _placeVertically(menu) {
     const gap = 6;
     const margin = 8;
     const chip = this.renderRoot.querySelector('.chip').getBoundingClientRect();
     const below = window.innerHeight - chip.bottom - gap - margin;
     if (menu.scrollHeight <= below) return;
-    menu.style.maxHeight = `${Math.max(160, Math.floor(below))}px`;
+    const fit = Math.min(window.innerHeight - 2 * margin, Math.max(160, below));
+    menu.style.maxHeight = `min(360px, 60vh, ${Math.floor(fit)}px)`;
+    const box = menu.getBoundingClientRect();
+    const over = box.bottom - (window.innerHeight - margin);
+    if (over > 0) {
+      const up = Math.min(over, box.top - margin);
+      menu.style.top = `calc(100% + ${gap}px - ${Math.ceil(up)}px)`;
+    }
   }
 
   _close(refocus) {

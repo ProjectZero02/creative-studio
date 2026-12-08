@@ -43,6 +43,11 @@ def test_dropdowns_open_downwards_without_scrolling_the_page():
     assert "_showItem(" in home and "preventScroll: true" in home
     lang = pathlib.Path("components/lang_manager/lang_manager.js").read_text(encoding="utf-8")
     assert "mat-mdc-select-panel-above" in lang and "placeSelectBelow" in lang
+    # Near the bottom of a short window the list stays on screen: never taller
+    # than the window, and slid up over its button rather than past the edge.
+    assert "window.innerHeight - 2 * margin" in chip and "menu.style.top" in chip
+    assert "window.innerHeight - 16" in home and "this._menu.y - over" in home
+    assert "window.innerHeight - 2 * margin" in lang and "window.innerHeight - margin - height" in lang
 
 
 def test_phone_pages_leave_room_for_the_mic_button():

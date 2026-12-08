@@ -190,10 +190,14 @@ function placeSelectBelow(pane) {
   const top = field.getBoundingClientRect().bottom;
   pane.classList.remove(ABOVE);
   pane.style.bottom = '';
-  pane.style.top = `${Math.round(top)}px`;
   const panel = pane.querySelector('.mat-mdc-select-panel');
-  const room = Math.max(160, Math.floor(window.innerHeight - top - gap - margin));
+  // A usable list (at least 160px, never taller than the window); near the
+  // bottom it slides up over its field so every option stays on screen.
+  const room = Math.min(window.innerHeight - 2 * margin, Math.max(160, Math.floor(window.innerHeight - top - gap - margin)));
   if (panel) panel.style.maxHeight = `min(275px, ${room}px)`;
+  const height = panel ? panel.getBoundingClientRect().height : 0;
+  const placed = Math.max(margin, Math.min(top, window.innerHeight - margin - height));
+  pane.style.top = `${Math.round(placed)}px`;
 }
 
 function watchOverlays(container) {
