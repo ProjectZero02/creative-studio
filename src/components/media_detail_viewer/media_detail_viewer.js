@@ -377,7 +377,10 @@ class MediaDetailViewer extends LitElement {
 
     // Correctly convert the proxy URL back to a GCS URI for backend functions
     const isProxyUrl = currentUrl.startsWith("/media/");
-    const gcsPath = isProxyUrl ? currentUrl.substring(7) : new URL(currentUrl).pathname.substring(1);
+    // Other local paths (e.g. /story-media/ in Test Mode) resolve against this site.
+    const gcsPath = isProxyUrl
+      ? currentUrl.substring(7)
+      : new URL(currentUrl, window.location.origin).pathname.substring(1);
     const gcsUri = `gs://${gcsPath}`;
 
     const isImage = this.mediaType === 'image';
