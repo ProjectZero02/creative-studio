@@ -145,34 +145,39 @@ class GmChipMenu extends LitElement {
     });
   }
 
-  // Open upwards when the menu would run off the bottom of the window and
-  // there is more room above the chip (a chip low on a phone screen), and
-  // cap its height to the room it has, so every option stays reachable.
+  // Always open downwards (never flip above the chip), and fit the height to
+  // the room below so the list scrolls inside itself. A chip right at the
+  // bottom still gets a usable list; the page itself is never scrolled.
   _placeVertically(menu) {
     const gap = 6;
     const margin = 8;
     const chip = this.renderRoot.querySelector('.chip').getBoundingClientRect();
     const below = window.innerHeight - chip.bottom - gap - margin;
-    const above = chip.top - gap - margin;
-    const height = menu.getBoundingClientRect().height;
-    if (height <= below) return;
-    const up = above > below;
-    if (up) {
-      menu.style.top = 'auto';
-      menu.style.bottom = `calc(100% + ${gap}px)`;
-    }
-    menu.style.maxHeight = `${Math.max(120, Math.floor(up ? above : below))}px`;
+    if (menu.scrollHeight <= below) return;
+    menu.style.maxHeight = `${Math.max(160, Math.floor(below))}px`;
   }
 
   _close(refocus) {
     this._open = false;
-    if (refocus) this.updateComplete.then(() => this.renderRoot.querySelector('.chip')?.focus());
+    if (refocus) this.updateComplete.then(() => this.renderRoot.querySelector('.chip')?.focus({ preventScroll: true }));
   }
 
+  // Focus the active option and scroll only the menu to it: focus() and
+  // scrollIntoView() would also scroll the page to reach it.
   _focusActive() {
     const items = this.renderRoot.querySelectorAll('[role="option"]');
-    items[this._active]?.focus();
-    items[this._active]?.scrollIntoView({ block: 'nearest' });
+    const item = items[this._active];
+    const menu = this.renderRoot.querySelector('.menu');
+    if (!item) return;
+    item.focus({ preventScroll: true });
+    if (!menu) return;
+    const top = item.getBoundingClientRect().top - menu.getBoundingClientRect().top + menu.scrollTop;
+    const pad = 6;
+    if (top < menu.scrollTop) {
+      menu.scrollTop = top - pad;
+    } else if (top + item.offsetHeight > menu.scrollTop + menu.clientHeight) {
+      menu.scrollTop = top + item.offsetHeight - menu.clientHeight + pad;
+    }
   }
 
   _select(opt) {
