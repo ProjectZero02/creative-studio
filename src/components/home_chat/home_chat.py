@@ -182,6 +182,8 @@ _STRINGS = {
     ),
     "error": ("home.chat.error", "Something went wrong. Please try again."),
     "lost": ("home.chat.lost", "This job was lost. Please try again."),
+    "notify_ready": ("home.chat.notify_ready", "{name} is ready"),
+    "notify_failed": ("home.chat.notify_failed", "{name} could not be made"),
     "thread": ("home.chat.thread", "Conversation"),
     "auto": ("home.chat.auto", "Auto"),
     "auto_tip": ("home.chat.auto_tip", "The chat picks what to make"),

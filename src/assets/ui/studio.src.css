@@ -1101,6 +1101,10 @@ html body .gm-page > :not(.gm-aurora) { position: relative; z-index: 1; }
    child that holds the menu, only while it is open, so the top bar never sits
    over page overlays such as the lightbox. */
 html body .gm-page > :has(user-menu[data-open]) { z-index: 30; }
+/* The avatar menu in the side menu (side_nav.py, z-index 20 inline) opens
+   over the page: lift the whole side menu above page content (Library tiles,
+   cards, sticky bars) only while it is open. */
+html body mat-sidenav:has(user-menu[data-open]) { z-index: 1001 !important; }
 
 /* Hero: centred headline, one line of copy, the prompt box. */
 html body .gm-home-hero {

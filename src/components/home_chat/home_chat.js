@@ -42,7 +42,8 @@
  * recall past prompts.
  */
 import { LitElement, css, html, nothing, svg as svgPart } from '/ui/vendor/lit-3.2.1.js';
-import { detectKind } from './detect_kind.js';
+import { detectKind, detectSettings } from './detect_kind.js';
+import { notifyDone } from '../notify/notify_util.js';
 import './gm_audio.js';
 
 const STORE = 'gm-home-chat';
@@ -60,7 +61,6 @@ const ICON = {
   undo: 'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z',
   plus: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z',
   close: 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z',
-  newchat: 'M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z',
   spark: 'M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z',
   download: 'M5 20h14v-2H5zM12 16l5-5-1.4-1.4-2.6 2.6V4h-2v8.2L8.4 9.6 7 11z',
   open: 'M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3zM19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2z',
@@ -192,6 +192,8 @@ class GmHomeChat extends LitElement {
     _hasText: { state: true },
     _lock: { state: true },
     _auto: { state: true },
+    _over: { state: true },
+    _fixed: { state: true },
     _dismissed: { state: true },
     _enhancing: { state: true },
     _undo: { state: true },
@@ -234,6 +236,12 @@ class GmHomeChat extends LitElement {
     // removed; read from the text (detect_kind.js) it follows the words.
     this._lock = '';
     this._auto = null; // { kind, word } from the text
+    // Settings for this message only, shown in the pills and never saved:
+    // read from the text ("2k 16:9 with nano banana pro", detect_kind.js)...
+    this._over = null; // { kind, values }
+    // ...or set by an action (Animate: video from the picture).
+    this._fixed = {}; // { kind: { name: value } }
+    this._hand = new Set(); // fields the person picked by hand for this message
     this._dismissed = ''; // a detected mode the person turned off for this message
     this._enhancing = false;
     this._undo = null; // { before, after } until the enhanced text is edited
@@ -307,6 +315,7 @@ class GmHomeChat extends LitElement {
     this._dismissed = '';
     this._menu = null;
     this._adv = false;
+    this._detect(); // the typed words may name this type's settings
     this.updateComplete.then(() => { if (this._ta) { this._ta.focus(); this._armed = true; } });
   }
 
@@ -327,7 +336,7 @@ class GmHomeChat extends LitElement {
   /** The fields shown for a type, each with its current value and choices. */
   _fields(kind) {
     const list = this._options[kind] || [];
-    const mine = this._settings[kind] || {};
+    const mine = { ...(this._settings[kind] || {}), ...this._msgSettings(kind) };
     const out = [];
     const picked = {};
     list.forEach((f) => {
@@ -362,8 +371,33 @@ class GmHomeChat extends LitElement {
   }
 
   _setField(kind, name, value) {
+    // A pick by hand beats what the text or an action set for this message.
+    this._hand.add(name);
+    if (this._over && this._over.kind === kind && name in this._over.values) {
+      const values = { ...this._over.values };
+      delete values[name];
+      this._over = { kind, values };
+    }
+    if (this._fixed[kind] && name in this._fixed[kind]) {
+      const mine = { ...this._fixed[kind] };
+      delete mine[name];
+      this._fixed = { ...this._fixed, [kind]: mine };
+    }
     this._settings = { ...this._settings, [kind]: { ...(this._settings[kind] || {}), [name]: value } };
     try { localStorage.setItem(SETTINGS, JSON.stringify(this._settings)); } catch (_) { /* ignore */ }
+  }
+
+  /** This message's own settings for a type (from the text or an action). */
+  _msgSettings(kind) {
+    const read = this._over && this._over.kind === kind ? this._over.values : {};
+    return { ...read, ...(this._fixed[kind] || {}) };
+  }
+
+  /** A new message starts from the saved settings again. */
+  _clearMsgSettings() {
+    this._over = null;
+    this._fixed = {};
+    this._hand = new Set();
   }
 
   get _s() {
@@ -402,6 +436,21 @@ class GmHomeChat extends LitElement {
       } catch (_) { /* ignore */ }
     }
     if (this._pending().length) this._poll();
+    // Results grow after they are drawn (a picture loads, a job finishes):
+    // when the person was at the end of the thread, keep the end in view, so
+    // the newest card never ends up under the box.
+    this._scroller = this.closest('.gm-page');
+    this._atEnd = true;
+    this._onScroll = () => {
+      const sc = this._scroller;
+      this._atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+    };
+    this._scroller?.addEventListener('scroll', this._onScroll, { passive: true });
+    this._grow = new ResizeObserver(() => {
+      const sc = this._scroller;
+      if (sc && this._atEnd && this._msgs.length) sc.scrollTop = sc.scrollHeight;
+    });
+    this._grow.observe(this);
     // Elapsed time on running jobs and on the thinking steps.
     this._tick = setInterval(() => { if (this._pending().length || this._thinking) this.requestUpdate(); }, 1000);
     setTimeout(() => window.gmLive && window.gmLive.refreshLauncher && window.gmLive.refreshLauncher(), 60);
@@ -416,6 +465,8 @@ class GmHomeChat extends LitElement {
     window.removeEventListener('keydown', this._onKeyDoc);
     window.removeEventListener('resize', this._onViewport);
     this._themeObs?.disconnect();
+    this._grow?.disconnect();
+    this._scroller?.removeEventListener('scroll', this._onScroll);
     clearInterval(this._tick);
     if (this._saveTimer) { clearTimeout(this._saveTimer); this._persist(); }
     clearTimeout(this._timer);
@@ -443,6 +494,9 @@ class GmHomeChat extends LitElement {
     const typed = (text ?? this._ta?.value ?? '').trim();
     const files = this._files.filter((f) => f.handle);
     if ((!typed && !files.length) || this._busy || this._files.some((f) => f.busy)) return;
+    // Read the final words now: Enter can come before the delayed read.
+    clearTimeout(this._detectTimer);
+    if (text === undefined) this._detect();
     if (typed) remember(typed);
     const mode = this._mode;
     if (mode) {
@@ -454,6 +508,7 @@ class GmHomeChat extends LitElement {
     this._hasText = false;
     this._sug = '';
     this._auto = null;
+    this._clearMsgSettings();
     this._dismissed = '';
     const said = typed || this._s.attach_default || 'What can you make from this?';
     const message = files.length ? `[Attached: ${files.map((f) => f.handle).join(', ')}] ${said}` : said;
@@ -566,6 +621,7 @@ class GmHomeChat extends LitElement {
     this._hasText = false;
     this._sug = '';
     this._auto = null;
+    this._clearMsgSettings();
     this._dismissed = '';
     this._files = [];
     this._adv = false;
@@ -702,6 +758,25 @@ class GmHomeChat extends LitElement {
     return Object.values(this._jobs).filter((j) => j.status !== 'done' && j.status !== 'failed');
   }
 
+  /**
+   * "Notify me when done" for the jobs this page polls itself (images,
+   * videos, music, voice, film steps): a browser notice for each job that
+   * just finished or failed, when the tab is in the background
+   * (notify_util.js decides).
+   */
+  _noticeFinished(before, after) {
+    const S = this._s;
+    const over = (j) => j && (j.status === 'done' || j.status === 'failed');
+    Object.values(after).forEach((j) => {
+      if (!over(j) || over(before[j.id]) || !before[j.id]) return;
+      const name = (j.handle || this._kindLabel(j.kind) || '').replace(/^./, (c) => c.toUpperCase());
+      const body = j.status === 'done'
+        ? (S.notify_ready || '{name} is ready').replace('{name}', name)
+        : (S.notify_failed || '{name} could not be made').replace('{name}', name);
+      notifyDone('Creative Studio', body, `gm-job-${j.id}`);
+    });
+  }
+
   _poll() {
     clearTimeout(this._timer);
     this._timer = setTimeout(async () => {
@@ -718,6 +793,7 @@ class GmHomeChat extends LitElement {
               next[j.id] = { ...j, status: 'failed', error: this._s.lost || 'This job was lost. Please try again.' };
             }
           });
+          this._noticeFinished(this._jobs, next);
           this._jobs = next;
         }
       } catch (_) { /* try again next tick */ }
@@ -740,6 +816,7 @@ class GmHomeChat extends LitElement {
     this._files = [];
     this._lock = '';
     this._auto = null;
+    this._clearMsgSettings();
     this._dismissed = '';
     this._menu = null;
     this._adv = false;
@@ -860,6 +937,7 @@ class GmHomeChat extends LitElement {
     } catch (_) { /* below */ }
     if (!chat) { this._newChat(); return; }
     clearTimeout(this._timer);
+    this._clearMsgSettings();
     this._loading = true;
     const jobs = {};
     const msgs = (chat.messages || []).map((m) => {
@@ -1047,8 +1125,8 @@ class GmHomeChat extends LitElement {
       <span class="pl">${f.label}</span><b>${this._show(f)}</b>${svg(ICON.caret, 16)}</button>`;
   }
 
-  /** The row under the box: mode, the type's main settings, Model at the end. */
-  _settingsRow() {
+  /** The mode chip (Auto, or the type being made), right of "+" in the box. */
+  _modeChip() {
     const S = this._s;
     const mode = this._mode;
     const kinds = this._kinds.filter((k) => this._options[k.kind]);
@@ -1057,12 +1135,7 @@ class GmHomeChat extends LitElement {
       ...kinds.map((k) => ({ label: k.label, hint: k.desc, icon: kindIcon(k.kind), checked: mode === k.kind, run: () => this._setLock(k.kind) })),
     ];
     const detected = mode && !this._lock;
-    const fields = mode ? this._fields(mode).filter((f) => f.tier !== 'advanced' && (f.type !== 'select' || f.options.length > 1)) : [];
-    const model = fields.find((f) => f.name === 'model');
-    const rest = fields.filter((f) => f !== model && (f.type === 'select' || f.type === 'toggle'))
-      .sort((a, b) => (b.name === 'mode') - (a.name === 'mode'));
-    return html`<div class="under" role="group" aria-label=${S.settings || 'Settings'}>
-      <span class="mode-wrap">
+    return html`<span class="mode-wrap">
         <button type="button" class="pill mode ${mode ? 'set' : ''}" data-menu="mode" aria-haspopup="menu"
           @click=${(e) => this._openMenu(e, 'mode', modeItems, { title: S.kinds || 'What to make', width: 260 })}
           title=${detected ? (S.t_detected || 'You wrote “{word}”').replace('{word}', this._auto.word) : (S.kinds || 'What to make')}>
@@ -1070,7 +1143,19 @@ class GmHomeChat extends LitElement {
           ${detected ? html`<span class="auto-tag">${S.detected || 'auto'}</span>` : nothing}${svg(ICON.caret, 16)}
         </button>
         ${mode ? html`<button type="button" class="pill-x" @click=${() => this._clearMode()} aria-label=${S.clear_mode || 'Back to chat'} title=${S.clear_mode || 'Back to chat'}>${svg(ICON.close, 14)}</button>` : nothing}
-      </span>
+      </span>`;
+  }
+
+  /** The row under the box: the type's main settings, Model at the end. */
+  _settingsRow() {
+    const S = this._s;
+    const mode = this._mode;
+    const fields = mode ? this._fields(mode).filter((f) => f.tier !== 'advanced' && (f.type !== 'select' || f.options.length > 1)) : [];
+    const model = fields.find((f) => f.name === 'model');
+    const rest = fields.filter((f) => f !== model && (f.type === 'select' || f.type === 'toggle'))
+      .sort((a, b) => (b.name === 'mode') - (a.name === 'mode'));
+    if (!model && !rest.length) return nothing;
+    return html`<div class="under" role="group" aria-label=${S.settings || 'Settings'}>
       ${rest.map((f) => this._pill(mode, f))}
       ${model ? html`<span class="grow"></span>${this._pill(mode, model, 'end')}` : nothing}
     </div>`;
@@ -1081,7 +1166,7 @@ class GmHomeChat extends LitElement {
   _plusMenu(e) {
     const S = this._s;
     const mode = this._mode;
-    const items = [{ label: S.add_files || 'Add files or photos', icon: ICON.attach, hint: 'Ctrl+U', run: () => this._pick('') }];
+    const items = [{ label: S.add_files || 'Add files or photos', icon: ICON.attach, run: () => this._pick('') }];
     if (mode) {
       this._slots(mode).forEach((s) => items.push({ label: `${S.add || 'Add'} ${s.label.toLowerCase()}`, icon: /video/.test(s.accept || '') ? ICON.video : ICON.image, run: () => this._pick(s.name) }));
     }
@@ -1091,10 +1176,12 @@ class GmHomeChat extends LitElement {
       done.forEach((j) => items.push({ label: `${S.use || 'Use'} ${j.handle}`, hint: j.prompt ? j.prompt.slice(0, 48) : '', icon: ICON.image, run: () => this._useRef(j) }));
     }
     const adv = mode ? this._fields(mode).filter((f) => f.tier === 'advanced') : [];
-    items.push({ sep: true });
-    if (adv.length) items.push({ label: S.advanced || 'Advanced settings', icon: ICON.tune, more: true, hint: this._advChanged(mode) ? (S.changed || 'Changed') : '', run: () => { this._adv = true; } });
+    const tail = [];
+    if (adv.length) tail.push({ label: S.advanced || 'Advanced settings', icon: ICON.tune, more: true, hint: this._advChanged(mode) ? (S.changed || 'Changed') : '', run: () => { this._adv = true; } });
     const k = this._kinds.find((x) => x.kind === mode);
-    if (k && k.href) items.push({ label: S.open_studio || 'Open full studio', icon: ICON.open, run: () => this._openFull(k) });
+    if (k && k.href) tail.push({ label: S.open_studio || 'Open full studio', icon: ICON.open, run: () => this._openFull(k) });
+    // A line only between groups, never under the last item.
+    if (tail.length) items.push({ sep: true }, ...tail);
     this._openMenu(e, 'plus', items, { width: 280 });
   }
 
@@ -1281,12 +1368,20 @@ class GmHomeChat extends LitElement {
     return true;
   }
 
-  /** Animate: the picture goes in the box and the text asks for a video. */
+  /**
+   * Animate: a video made from the picture. The box goes to Video in
+   * image-to-video mode for this message (whatever mode was saved, e.g. a
+   * past "Edit video"), with the picture as the first frame.
+   */
   _animate(j) {
     if (!this._useRef(j)) return;
+    this._files = this._files.map((f) => (f.handle === j.handle ? { ...f, slot: 'first_frame' } : f));
+    this._setLock('video');
+    this._hand.delete('mode');
+    this._fixed = { ...this._fixed, video: { ...(this._fixed.video || {}), mode: 'i2v' } };
     const lead = this._s.animate_lead || 'Make a video: ';
     const now = (this._ta?.value || '').trim();
-    this.updateComplete.then(() => this._prefill(now ? `${lead}${now}` : lead));
+    this.updateComplete.then(() => { this._prefill(now ? `${lead}${now}` : lead); this._detect(); });
   }
 
   _phone() {
@@ -1365,6 +1460,14 @@ class GmHomeChat extends LitElement {
     this._auto = found;
     if (!text.trim()) this._dismissed = '';
     if ((found ? found.kind : '') !== before && this._dismissed && found && found.kind !== this._dismissed) this._dismissed = '';
+    // The settings the words ask for ("2k", "16:9", "nano banana pro"), on
+    // top of the saved ones; anything picked by hand stays as picked.
+    const kind = this._mode;
+    if (!kind || !text.trim()) { this._over = null; return; }
+    const values = detectSettings(text, this._options[kind], { ...(this._settings[kind] || {}), ...(this._fixed[kind] || {}) });
+    this._hand.forEach((name) => { delete values[name]; });
+    const same = this._over && this._over.kind === kind && JSON.stringify(this._over.values) === JSON.stringify(values);
+    if (!same) this._over = { kind, values };
   }
 
   _fit() {
@@ -1376,11 +1479,6 @@ class GmHomeChat extends LitElement {
 
   _onKey(e) {
     const ta = e.target;
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'u' || e.key === 'U')) {
-      e.preventDefault();
-      this._pick('');
-      return;
-    }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       this._send();
@@ -1489,6 +1587,7 @@ class GmHomeChat extends LitElement {
         <div class="row">
           <button class="icon plus ${this._advChanged(mode) ? 'dot-on' : ''}" type="button" data-menu="plus" aria-haspopup="menu"
             @click=${(e) => this._plusMenu(e)} aria-label=${S.more || 'Add files and more'} title=${S.more || 'Add files and more'}>${svg(ICON.plus, 22)}</button>
+          ${this._modeChip()}
           <span class="hint ${empty && how ? 'shown' : ''}" aria-hidden="true">
             <span class="hl">${mode ? (S.format_label || 'Format:') : (S.hint_label || 'Hint:')}</span><span class="how">${how}</span>
           </span>
@@ -1648,7 +1747,7 @@ class GmHomeChat extends LitElement {
     const secs = live ? Math.max(1, Math.round((Date.now() - live) / 1000)) : took;
     const head = live ? (S.thinking || 'Thinking') : (S.thought || 'Thought for {n} s').replace('{n}', String(secs || 1));
     return html`<details class="think ${live ? 'live' : ''}" ?open=${!!live}>
-      <summary>${svg(ICON.spark, 16)}<span>${head}</span>${live ? html`<span class="think-dots"><i></i><i></i><i></i></span>` : html`<span class="think-n">${steps.length}</span>`}${svg(ICON.caret, 16)}</summary>
+      <summary><span>${head}</span>${live ? html`<span class="think-dots"><i></i><i></i><i></i></span>` : html`<span class="think-n">${steps.length}</span>`}${svg(ICON.caret, 16)}</summary>
       <ol class="think-list">
         ${steps.map((s, i) => html`<li class=${live && i === steps.length - 1 ? 'now' : 'done'}>
           ${live && i === steps.length - 1 ? html`<i aria-hidden="true"></i>` : svg(ICON.check, 14)}
@@ -1746,9 +1845,9 @@ class GmHomeChat extends LitElement {
         ? html`<div class="msg user"><div class="user-col">
             ${(m.images || []).length ? html`<div class="sent">${m.images.map((u) => html`<img src=${u} alt="">`)}</div>` : nothing}
             ${m.text ? html`<div class="bubble">${m.text}</div>` : nothing}</div></div>`
-        : html`<div class="msg bot"><span class="avatar" aria-hidden="true">${svg(ICON.spark, 18)}</span>
+        : html`<div class="msg bot">
             <div class="bot-body">${this._think(m.trace, 0, m.took)}${m.text ? html`<div class="text">${m.text}</div>` : nothing}${m.meta ? html`<div class="meta">${m.meta}</div>` : nothing}${(m.jobs || []).map((id) => this._job(id))}</div></div>`)}
-      ${this._busy ? html`<div class="msg bot"><span class="avatar busy" aria-hidden="true">${svg(ICON.spark, 18)}</span>
+      ${this._busy ? html`<div class="msg bot">
           <div class="bot-body">${this._think(live ? live.steps : [], live ? live.start : Date.now(), 0)}</div></div>` : nothing}
       <div class="end"></div>
     </div>`;
@@ -1826,8 +1925,7 @@ class GmHomeChat extends LitElement {
             <h1 class="title ${mode ? 'moded' : ''}">${title}</h1>
           </section>`}
         <div class="dock">
-          ${chatting ? html`<div class="dock-top">${this._jobsPill('inline')}<button class="ghost newchat" type="button" @click=${() => this._newChat(this._projectId)} title=${S.new_chat_tip || 'Start over with an empty chat'}>
-              ${svg(ICON.newchat, 18)}<span>${S.new_chat || 'New chat'}</span></button></div>` : nothing}
+          ${chatting ? this._jobsPill('inline') : nothing}
           ${chatting ? nothing : this._path()}
           ${this._advPanel()}
           ${this._box()}
@@ -1891,10 +1989,15 @@ class GmHomeChat extends LitElement {
     /* The prompt box (same glass as the studios' composer). */
     .dock { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
     .wrap.empty .dock { gap: 10px; }
-    /* Results line up with the box: the card spans the column, not just the reply. */
-    .bot-body > .job { margin-inline-start: -44px; width: calc(100% + 44px); }
-    .wrap.chat .dock { position: sticky; bottom: 0; padding: 18px 0 12px;
-      background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--sys-background, #0d0e11) 92%, transparent) 26px); }
+    /* In a chat the box sticks to the bottom over the thread: a tall, soft
+       fade (not a hard strip) above it, and a lighter shadow, so a card
+       passing under it never looks cut off. */
+    .wrap.chat .dock { position: sticky; bottom: 0; padding: 36px 0 12px;
+      background: linear-gradient(to bottom, transparent 0,
+        color-mix(in srgb, var(--sys-background, #0d0e11) 70%, transparent) 22px,
+        color-mix(in srgb, var(--sys-background, #0d0e11) 96%, transparent) 48px); }
+    .wrap.chat .box { box-shadow: 0 6px 22px rgba(0, 0, 0, 0.14); }
+    .wrap.chat .thread { padding-bottom: 16px; }
     /* A solid box in the open rail's colour (--gm-panel), like Gemini's: it
        stands out from the page instead of blending in as glass. */
     .box {
@@ -1924,7 +2027,7 @@ class GmHomeChat extends LitElement {
       border: 0; border-radius: 50%; cursor: pointer; color: var(--sys-on-surface-variant, #4b515d); background: transparent;
       transition: background-color 140ms ease, color 140ms ease;
     }
-    .icon svg, .send svg, .act svg, .ghost svg { fill: currentColor; }
+    .icon svg, .send svg, .act svg { fill: currentColor; }
     .icon:hover:not(:disabled) { background: var(--gm-tonal-hover, rgba(127, 127, 127, 0.14)); color: var(--sys-on-surface, #15171c); }
     .icon.on { background: #d93025; color: #fff; }
     .icon.undo { color: var(--sys-primary, #1a73e8); }
@@ -1935,12 +2038,6 @@ class GmHomeChat extends LitElement {
     .send.off { background: var(--gm-tonal, rgba(127, 127, 127, 0.14)); color: var(--sys-on-surface-variant, #6b7280); box-shadow: none; }
     .icon.working svg { animation: pulse 900ms ease-in-out infinite alternate; }
     @keyframes pulse { from { opacity: 0.35; } to { opacity: 1; } }
-    .ghost {
-      display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: 999px;
-      background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); color: var(--sys-on-surface-variant, #4b515d); cursor: pointer; font-size: 14px; font-weight: 500;
-    }
-    .newchat { align-self: flex-end; }
-    .ghost:hover { background: var(--gm-tonal-hover, rgba(127, 127, 127, 0.16)); }
     .icon:disabled { opacity: 0.4; cursor: default; }
     /* Attached pictures: small previews above the text. */
     .files { display: flex; gap: 8px; padding: 4px 0 2px; }
@@ -1971,11 +2068,6 @@ class GmHomeChat extends LitElement {
       unicode-bidi: plaintext;
       background: var(--sys-secondary-container, #dfe6f7); color: var(--sys-on-secondary-container, #1b2433);
     }
-    .avatar {
-      flex: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      color: #fff; background: var(--gm-accent-gradient, linear-gradient(135deg, #1a73e8, #6a4cf0));
-    }
-    .avatar svg { fill: currentColor; }
     .bot-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 1 1 auto; padding-top: 4px; }
     .text { font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
     .typing { display: flex; gap: 5px; padding: 12px 4px; }
@@ -2278,7 +2370,6 @@ class GmHomeChat extends LitElement {
     .st.now i { background: var(--sys-primary, #1a73e8); animation: pulse 900ms ease-in-out infinite alternate; }
     .st.bad i { background: #d93025; }
     .st.more { opacity: 0.7; padding-inline-start: 20px; }
-    .avatar.busy { animation: pulse 900ms ease-in-out infinite alternate; }
 
     @media (max-width: 600px) {
       .under { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 0 2px; }
@@ -2286,9 +2377,6 @@ class GmHomeChat extends LitElement {
       .note { margin-inline-start: 8px; }
       .adv-row:not(.wide) .field { width: 96px; }
     }
-    /* The buttons above the box float over the thread: give them the box's fill. */
-    .dock-top .ghost, .dock-top .jobs-pill { background: var(--gm-panel, #1d1f25); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); }
-    .dock-top .ghost:hover, .dock-top .jobs-pill:hover { filter: brightness(1.06); }
     /* Film steps on a story job's card. */
     .steps { list-style: none; margin: 0; padding: 0 4px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--sys-on-surface-variant, #6b7280); }
     .step { display: inline-flex; align-items: center; gap: 6px; }
@@ -2304,14 +2392,15 @@ class GmHomeChat extends LitElement {
     /* Dropping a picture or a job card on the box. */
     .box.drop { border-color: var(--sys-primary, #1a73e8); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sys-primary, #1a73e8) 30%, transparent); }
 
-    /* Jobs panel: a card floating on the right; the page makes room for it
-       on wide screens, it overlays on mid widths, and is a bottom sheet on phones. */
+    /* Jobs panel: the right-hand twin of the side menu (full height, flush to
+       the edge, the same --gm-panel fill); the page makes room for it on wide
+       screens, it overlays on mid widths, and is a bottom sheet on phones. */
     :host { --gm-jobs-w: 340px; transition: padding 280ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-    @media (min-width: 1100px) { :host([panel]) { padding-inline-end: calc(var(--gm-jobs-w) + 16px); } }
+    @media (min-width: 1100px) { :host([panel]) { padding-inline-end: var(--gm-jobs-w); } }
     .jobs {
-      position: fixed; z-index: 30; top: 12px; bottom: 12px; inset-inline-end: 12px; width: var(--gm-jobs-w);
-      display: flex; flex-direction: column; border-radius: 24px; overflow: hidden;
-      background: var(--gm-panel, #1d1f25); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
+      position: fixed; z-index: 30; top: 0; bottom: 0; inset-inline-end: 0; width: var(--gm-jobs-w);
+      display: flex; flex-direction: column; border-radius: 0; overflow: hidden;
+      background: var(--gm-panel, #1d1f25); box-shadow: none;
       animation: jobs-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     @keyframes jobs-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -2320,7 +2409,13 @@ class GmHomeChat extends LitElement {
     .jobs-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 18px; font-size: 15px; }
     .jobs-count { color: var(--sys-on-surface-variant, #6b7280); font-size: 13.5px; flex: 1; }
     .icon.sm { width: 36px; height: 36px; }
-    .jobs-list { list-style: none; margin: 0; padding: 4px 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    /* The scrollbar sits on the panel's inner edge (left; right in Arabic):
+       the list runs in the opposite direction, its cards in the page's. */
+    .jobs-list { list-style: none; margin: 0; padding: 4px 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; flex: 1;
+      direction: rtl; }
+    .jobs-list > * { direction: ltr; }
+    :host-context([dir='rtl']) .jobs-list { direction: ltr; }
+    :host-context([dir='rtl']) .jobs-list > * { direction: rtl; }
     .pj { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 18px; background: var(--gm-tonal, rgba(127, 127, 127, 0.08)); }
     .pj[draggable='true'] { cursor: grab; }
     .pj-media { border-radius: 12px; overflow: hidden; line-height: 0; }
@@ -2352,8 +2447,8 @@ class GmHomeChat extends LitElement {
     .jobs-pill .n { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; font-size: 12.5px;
       background: var(--gm-tonal, rgba(127, 127, 127, 0.16)); }
     .jobs-pill:hover { filter: brightness(1.08); }
-    .jobs-pill.inline { display: none; position: static; box-shadow: none; background: var(--gm-tonal, rgba(127, 127, 127, 0.1)); }
-    .dock-top { align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; }
+    /* Phones: the closed panel's pill sits above the box, over the thread, in the box's fill. */
+    .jobs-pill.inline { display: none; position: static; align-self: flex-start; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); }
     @media (max-width: 760px) {
       .jobs { top: auto; bottom: 0; inset-inline: 0; width: auto; max-height: 72dvh; border-radius: 24px 24px 0 0; animation-name: sheet-in; }
       @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }

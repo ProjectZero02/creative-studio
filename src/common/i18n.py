@@ -505,6 +505,8 @@ EN: dict[str, str] = {
     "home.chat.story_step": "This step of your film is ready. Say \"next step\" to keep going, or open it in Film Studio.",
     "home.chat.error": "Something went wrong. Please try again.",
     "home.chat.lost": "This job was lost. Please try again.",
+    "home.chat.notify_ready": "{name} is ready",
+    "home.chat.notify_failed": "{name} could not be made",
     "home.chat.thread": "Conversation",
     "home.chat.ex_film": "A 30-second film about a lighthouse keeper",
     "home.create": "Create",
@@ -583,7 +585,8 @@ EN: dict[str, str] = {
     "chatnav.move": "Move to project",
     "chatnav.no_project": "Remove from project",
     "chatnav.delete": "Delete",
-    "chatnav.confirm_delete": "Click again to delete",
+    "chatnav.deleted": "Chat deleted",
+    "chatnav.undo": "Undo",
     "chatnav.confirm_delete_project": "Delete? Chats stay",
 }
 
@@ -1036,6 +1039,8 @@ AR: dict[str, str] = {
     "home.chat.story_step": "هذه الخطوة من فيلمك جاهزة. قل \"الخطوة التالية\" للمتابعة، أو افتحها في استوديو الأفلام.",
     "home.chat.error": "حدث خطأ. يرجى المحاولة مرة أخرى.",
     "home.chat.lost": "فُقدت هذه المهمة. يرجى المحاولة مرة أخرى.",
+    "home.chat.notify_ready": "{name} جاهز",
+    "home.chat.notify_failed": "تعذّر إنشاء {name}",
     "home.chat.thread": "المحادثة",
     "home.chat.ex_film": "فيلم مدته 30 ثانية عن حارس منارة",
     "home.create": "إنشاء",
@@ -1114,7 +1119,8 @@ AR: dict[str, str] = {
     "chatnav.move": "نقل إلى مشروع",
     "chatnav.no_project": "إزالة من المشروع",
     "chatnav.delete": "حذف",
-    "chatnav.confirm_delete": "انقر مرة أخرى للحذف",
+    "chatnav.deleted": "تم حذف المحادثة",
+    "chatnav.undo": "تراجع",
     "chatnav.confirm_delete_project": "حذف؟ تبقى المحادثات",
 }
 
