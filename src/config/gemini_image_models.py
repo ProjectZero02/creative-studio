@@ -228,6 +228,43 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
 ]
 
 
+def _ratio_value(ratio: str) -> float | None:
+    try:
+        w, h = (float(x) for x in str(ratio).split(":"))
+    except (TypeError, ValueError):
+        return None
+    return w / h if w > 0 and h > 0 else None
+
+
+def fit_image_settings(
+    cfg: "GeminiImageModelConfig | None", aspect: str, size: str | None
+) -> tuple[str, str | None]:
+    """``aspect`` and ``size`` moved onto what ``cfg`` supports.
+
+    A shape the model refuses (an old saved setting, a typed "9:21") becomes
+    the supported shape closest to it; an unsupported size becomes the
+    nearest smaller one, else the model's first. Unknown models pass through.
+    """
+    if cfg is None:
+        return aspect, size
+    ratios = cfg.supported_aspect_ratios
+    if aspect not in ratios and ratios:
+        wanted = _ratio_value(aspect)
+        if wanted is None:
+            aspect = "1:1" if "1:1" in ratios else ratios[0]
+        else:
+            aspect = min(
+                ratios, key=lambda r: abs((_ratio_value(r) or 1.0) - wanted)
+            )
+    sizes = cfg.supported_image_sizes
+    if size and sizes and size not in sizes:
+        order = ["512", "1K", "2K", "4K"]
+        rank = order.index(size) if size in order else 1
+        smaller = [s for s in sizes if s in order and order.index(s) <= rank]
+        size = smaller[-1] if smaller else sizes[0]
+    return aspect, size
+
+
 def get_gemini_image_model_config(
     model_name_or_version: str,
 ) -> GeminiImageModelConfig | None:

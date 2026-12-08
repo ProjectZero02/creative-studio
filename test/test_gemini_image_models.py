@@ -179,3 +179,23 @@ def test_generate_and_save_persists_exception_media_item(
     assert fake_state.is_generating is False
     assert fake_state.generation_complete is True
     assert "Agent Platform quota exceeded" in fake_state.snackbar_message
+
+
+def test_fit_image_settings_moves_refused_shapes_and_sizes() -> None:
+    """A shape or size the model refuses is moved, never sent (live 400)."""
+    from config.gemini_image_models import fit_image_settings
+
+    nb21 = get_gemini_image_model_config("gemini-nano-banana-2.1")
+    lite = get_gemini_image_model_config("gemini-3.1-flash-lite-image")
+    pro = get_gemini_image_model_config("gemini-3-pro-image")
+    # 9:21 (an old saved setting) becomes the closest tall shape the model has.
+    assert fit_image_settings(nb21, "9:21", "1K") == ("9:16", "1K")
+    # Pro has no 1:8; the closest it has is its thinnest tall shape.
+    assert fit_image_settings(pro, "1:8", "1K") == ("9:16", "1K")
+    assert fit_image_settings(pro, "nonsense", None) == ("1:1", None)
+    # Flash-Lite makes 1K only; 4K steps down, 512 falls back to 1K.
+    assert fit_image_settings(lite, "16:9", "4K") == ("16:9", "1K")
+    assert fit_image_settings(lite, "16:9", "512") == ("16:9", "1K")
+    # Supported values and unknown models pass through.
+    assert fit_image_settings(nb21, "21:9", "4K") == ("21:9", "4K")
+    assert fit_image_settings(None, "9:21", "8K") == ("9:21", "8K")
