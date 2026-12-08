@@ -32,11 +32,22 @@ def test_composer_sits_above_results():
 
 
 
-def test_chip_menu_can_open_upwards():
-    """Near the bottom of a phone screen the menu flips above the chip."""
-    js = pathlib.Path("components/composer/chip_menu.js").read_text(encoding="utf-8")
-    assert "_placeVertically(menu)" in js
-    assert "menu.style.bottom = `calc(100% + ${gap}px)`" in js
+def test_dropdowns_open_downwards_without_scrolling_the_page():
+    """Chip menus, Home's setting menus and selects never flip above their
+    button, and moving focus in them never scrolls the page."""
+    chip = pathlib.Path("components/composer/chip_menu.js").read_text(encoding="utf-8")
+    assert "_placeVertically(menu)" in chip and "menu.style.bottom" not in chip
+    assert ".scrollIntoView(" not in chip and "preventScroll: true" in chip
+    home = pathlib.Path("components/home_chat/home_chat.js").read_text(encoding="utf-8")
+    assert "m.up" not in home and ".scrollIntoView(" not in home
+    assert "_showItem(" in home and "preventScroll: true" in home
+    lang = pathlib.Path("components/lang_manager/lang_manager.js").read_text(encoding="utf-8")
+    assert "mat-mdc-select-panel-above" in lang and "placeSelectBelow" in lang
+    # Near the bottom of a short window the list stays on screen: never taller
+    # than the window, and slid up over its button rather than past the edge.
+    assert "window.innerHeight - 2 * margin" in chip and "menu.style.top" in chip
+    assert "window.innerHeight - 16" in home and "this._menu.y - over" in home
+    assert "window.innerHeight - 2 * margin" in lang and "window.innerHeight - margin - height" in lang
 
 
 def test_phone_pages_leave_room_for_the_mic_button():

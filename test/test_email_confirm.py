@@ -77,7 +77,7 @@ def _add_as_admin(monkeypatch, email, password):
 
 def test_the_form_refuses_a_bad_address(env, monkeypatch):
     state = _add_as_admin(monkeypatch, "cvsvss@a", generate_password())
-    assert state.add_error == "Enter a valid email."
+    assert state.add_error == "Enter a full email, like name@company.com."
     assert env.get("cvsvss@a") is None
 
 

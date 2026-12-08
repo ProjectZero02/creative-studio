@@ -33,7 +33,7 @@ from config.chirp_3hd import (
     CHIRP3_HD_LANGUAGES,
     CHIRP3_HD_ENCODINGS,
 )
-from config.voice import CHIRP_ENGINE
+from config.voice import CHIRP_ENGINE, voice_label
 from models.chirp_3hd import synthesize_chirp_speech
 from pages.voice import legacy_on_load, voice_content
 from state.state import AppState
@@ -145,7 +145,7 @@ def legacy_page():
                         me.select(
                             label="Voice",
                             options=[
-                                me.SelectOption(label=v, value=v)
+                                me.SelectOption(label=voice_label(v), value=v)
                                 for v in CHIRP3_HD_VOICES
                             ],
                             on_selection_change=on_select_voice,

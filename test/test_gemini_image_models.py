@@ -103,9 +103,9 @@ def test_gemini_nano_banana_21_capabilities() -> None:
     assert cfg.requires_base_url is False
     assert cfg.supports_search is True, "NB2.1 supports Google/image search grounding."
     assert cfg.supports_thinking is True
-    # Doc: 15 aspect ratios, including the portrait 9:21 ratio.
-    assert len(cfg.supported_aspect_ratios) == 15
-    assert "9:21" in cfg.supported_aspect_ratios
+    # The doc lists 9:21 too, but the API refuses it (live probe 2026-12-08).
+    assert len(cfg.supported_aspect_ratios) == 14
+    assert "9:21" not in cfg.supported_aspect_ratios
     # Doc resolutions: 1K/2K/4K.
     assert cfg.supported_image_sizes == ["1K", "2K", "4K"]
     # Doc input MIME adds HEIC/HEIF; video input is supported.
@@ -178,4 +178,39 @@ def test_generate_and_save_persists_exception_media_item(
     assert fake_state.previous_media_item_id == "failed-item-456"
     assert fake_state.is_generating is False
     assert fake_state.generation_complete is True
-    assert "Agent Platform quota exceeded" in fake_state.snackbar_message
+    # People see a plain line; the raw detail stays on the Library item.
+    assert "quota" in fake_state.snackbar_message.lower()
+    assert "Agent Platform quota exceeded" not in fake_state.snackbar_message
+
+
+def test_fit_image_settings_moves_refused_shapes_and_sizes() -> None:
+    """A shape or size the model refuses is moved, never sent (live 400)."""
+    from config.gemini_image_models import fit_image_settings
+
+    nb21 = get_gemini_image_model_config("gemini-nano-banana-2.1")
+    lite = get_gemini_image_model_config("gemini-3.1-flash-lite-image")
+    pro = get_gemini_image_model_config("gemini-3-pro-image")
+    # 9:21 (an old saved setting) becomes the closest tall shape the model has.
+    assert fit_image_settings(nb21, "9:21", "1K") == ("9:16", "1K")
+    # Pro has no 1:8; the closest it has is its thinnest tall shape.
+    assert fit_image_settings(pro, "1:8", "1K") == ("9:16", "1K")
+    assert fit_image_settings(pro, "nonsense", None) == ("1:1", None)
+    # Flash-Lite makes 1K only; 4K steps down, 512 falls back to 1K.
+    assert fit_image_settings(lite, "16:9", "4K") == ("16:9", "1K")
+    assert fit_image_settings(lite, "16:9", "512") == ("16:9", "1K")
+    # Supported values and unknown models pass through.
+    assert fit_image_settings(nb21, "21:9", "4K") == ("21:9", "4K")
+    assert fit_image_settings(None, "9:21", "8K") == ("9:21", "8K")
+
+
+def test_invalid_argument_gets_a_plain_message() -> None:
+    """The API's 400 is one vague line; people see what to change instead."""
+    from components.generation_progress.generation_progress import friendly_error
+
+    raw = (
+        "ClientError: 400 INVALID_ARGUMENT. {'error': {'code': 400, 'message': "
+        "'Request contains an invalid argument.', 'status': 'INVALID_ARGUMENT'}}"
+    )
+    message = friendly_error(raw)
+    assert "INVALID_ARGUMENT" not in message
+    assert "shape or size" in message

@@ -31,6 +31,7 @@ from components.header import header
 from components.page_scaffold import page_frame, page_scaffold
 from components.pill import pill
 from components.snackbar import snackbar
+from config.voice import voice_label
 from config.gemini_tts import (
     DEFAULT_GEMINI_TTS_MODEL,
     GEMINI_TTS_LANGUAGES,
@@ -188,7 +189,8 @@ def gemini_tts_page_content():
                     me.select(
                         label="Voice",
                         options=[
-                            me.SelectOption(label=v, value=v) for v in GEMINI_TTS_VOICES
+                            me.SelectOption(label=voice_label(v), value=v)
+                            for v in GEMINI_TTS_VOICES
                         ],
                         on_selection_change=on_select_voice,
                         value=state.selected_voice,

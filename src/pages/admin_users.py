@@ -45,6 +45,7 @@ from common.user_store import (
     normalize_email,
     public_user,
     super_admin_email,
+    valid_email,
 )
 from common.verified_identity import AUTH_MODE_SESSION, auth_mode
 from components.copy_button.copy_button import copy_button
@@ -84,6 +85,7 @@ class AdminUsersState:
     reset_error: str = ""
     link: str = ""  # a confirmation link for the admin to send (A2)
     link_for: str = ""
+    delete_confirm: str = ""  # email waiting for a second Delete click
 
 
 def _load_users(state: AdminUsersState) -> None:
@@ -195,7 +197,13 @@ def on_add_name(e: me.InputBlurEvent):
 
 
 def on_add_email(e: me.InputBlurEvent):
-    me.state(AdminUsersState).add_email = e.value
+    state = me.state(AdminUsersState)
+    state.add_email = e.value
+    # Say so as soon as the field is left, not after Add.
+    if e.value.strip() and not valid_email(e.value):
+        state.add_error = t("admin.bad_email")
+    elif state.add_error == t("admin.bad_email"):
+        state.add_error = ""
 
 
 def on_add_password(e: me.InputBlurEvent):
@@ -218,6 +226,10 @@ def new_add_password(e: me.ClickEvent):  # pylint: disable=unused-argument
 def submit_add(e: me.ClickEvent):  # pylint: disable=unused-argument
     state = me.state(AdminUsersState)
     if _guard(state) is None:
+        yield
+        return
+    if not valid_email(state.add_email):
+        state.add_error = t("admin.bad_email")
         yield
         return
     problem = password_problem(state.add_password)
@@ -323,6 +335,45 @@ def toggle_active(e: me.ClickEvent):
         forget_user(email)
         state.error = ""
         state.notice = f"{email} is {'enabled' if new_active else 'disabled'}."
+    _load_users(state)
+    yield
+
+
+def delete_user(e: me.ClickEvent):
+    """Delete a disabled account: the first click asks, the second deletes.
+
+    Their saved chats, media and stories stay (they belong to the email)."""
+    state = me.state(AdminUsersState)
+    admin = _guard(state)
+    if admin is None:
+        yield
+        return
+    email = normalize_email(e.key)
+    record = get_user_store().get(email)
+    if record is None:
+        state.error = "No such user."
+    elif email == admin:
+        state.error = "You can't delete your own account."
+    elif email == super_admin_email():
+        state.error = "The owner account can't be deleted."
+    elif _locked(email, admin, record):
+        state.error = OTHER_ADMIN
+    elif record.get("active"):
+        state.error = "Disable the account before deleting it."
+    elif state.delete_confirm != email:
+        state.delete_confirm = email
+        state.error = ""
+        yield
+        return
+    else:
+        try:
+            get_user_store().delete(email)
+            forget_user(email)
+            state.error = ""
+            state.notice = f"{email} is deleted."
+        except UserStoreError as exc:
+            state.error = str(exc)
+    state.delete_confirm = ""
     _load_users(state)
     yield
 
@@ -459,7 +510,7 @@ def _status_pill(active: bool, verified: bool = True):
     )
 
 
-def _row(user: dict, me_email: str):
+def _row(user: dict, me_email: str, owner: str = ""):
     email = user["email"]
     is_self = email == me_email
     locked = _locked(email, me_email, user)
@@ -492,8 +543,22 @@ def _row(user: dict, me_email: str):
             on_selection_change=on_role_change,
             style=me.Style(width=120, margin=me.Margin(top=4)),
         )
-        with me.box():
+        with me.box(style=me.Style(display="flex", gap=6, flex_wrap="wrap")):
             _status_pill(bool(user.get("active")), user.get("verified", True) is not False)
+            if owner and email == owner:
+                # The one admin who may change other admins.
+                me.text(
+                    t("admin.owner_tag"),
+                    style=me.Style(
+                        display="inline-block",
+                        padding=me.Padding.symmetric(vertical=2, horizontal=10),
+                        border_radius=999,
+                        font_size=12,
+                        font_weight=600,
+                        background=me.theme_var("primary-container"),
+                        color=me.theme_var("on-primary-container"),
+                    ),
+                )
         _cell_text(_fmt(user.get("created_at", "")), muted=True)
         _cell_text(_fmt(user.get("last_login", "")), muted=True)
         with me.box(style=me.Style(display="flex", gap=4, flex_wrap="wrap")):
@@ -513,6 +578,17 @@ def _row(user: dict, me_email: str):
                 type="flat" if not user.get("active") else "stroked",
                 disabled=is_self or locked,
             )
+            # Only a disabled account can be deleted (never you or the owner).
+            if not user.get("active") and not is_self and email != owner:
+                confirming = me.state(AdminUsersState).delete_confirm == email
+                me.button(
+                    t("admin.confirm_delete") if confirming else t("admin.delete"),
+                    key=email,
+                    on_click=delete_user,
+                    type="stroked",
+                    color="warn",
+                    disabled=locked,
+                )
 
 
 def _header_row():
@@ -751,8 +827,9 @@ def admin_users_content(embedded: bool = False):
             ),
         ), me.box(style=me.Style(min_width=1100)):
             _header_row()
+            owner = super_admin_email()
             for user in users:
-                _row(user, admin)
+                _row(user, admin, owner)
             if not users:
                 with me.box(style=me.Style(padding=me.Padding.all(24))):
                     _cell_text(

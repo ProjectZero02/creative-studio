@@ -163,6 +163,78 @@ class MediaItem:
             self.grounding_info = json.dumps(self.grounding_info)
 
 
+# Fields shown first in the Library's raw view, in this order; the rest
+# follow alphabetically.
+RAW_FIRST = (
+    "id",
+    "status",
+    "timestamp",
+    "user_email",
+    "model",
+    "mode",
+    "mime_type",
+    "prompt",
+    "original_prompt",
+    "rewritten_prompt",
+    "gcsuri",
+    "gcs_uris",
+    "thumbnail_uri",
+    "aspect",
+    "resolution",
+    "image_size",
+    "duration",
+    "generation_time",
+    "error_message",
+)
+# Stored as JSON text (Firestore state limits); shown as JSON objects.
+_JSON_TEXT_FIELDS = ("grounding_info", "audio_analysis")
+
+
+def _has_value(value) -> bool:
+    return value is not None and value != "" and value != [] and value != {}
+
+
+def stored_fields(item: MediaItem) -> dict:
+    """``item``'s fields that hold a value (what is worth storing).
+
+    The dataclass has fields for every studio, so most are empty on any one
+    item. ``raw_data`` is load-time scratch space and is never stored.
+    """
+    data = asdict(item)
+    data.pop("raw_data", None)
+    return {k: v for k, v in data.items() if _has_value(v)}
+
+
+def raw_view(item: MediaItem) -> dict:
+    """The Library's "Raw data" for an item: the document as stored.
+
+    It used to be the MediaItem class re-serialized, which listed all ~60
+    class fields whatever was stored, added defaults and dropped stored
+    fields the class doesn't know. Now it is ``raw_data`` (the stored
+    document, see ``keep_raw``) with its id. Older documents still hold the
+    nulls the old save wrote for every field; those are left out. Without
+    ``raw_data`` it falls back to the item's filled fields.
+    """
+    if item.raw_data:
+        data = {k: v for k, v in item.raw_data.items() if _has_value(v)}
+        data["id"] = item.id
+    else:
+        data = stored_fields(item)
+    for key in _JSON_TEXT_FIELDS:
+        if isinstance(data.get(key), str):
+            try:
+                parsed = json.loads(data[key])
+            except ValueError:
+                continue
+            if _has_value(parsed):
+                data[key] = parsed
+            else:
+                data.pop(key)
+    first = [k for k in RAW_FIRST if k in data]
+    rest = sorted(k for k in data if k not in RAW_FIRST)
+    return {k: data[k] for k in first + rest}
+
+
 def add_media_item_to_firestore(item: MediaItem):
     """Creates or updates a MediaItem in Firestore.
     If item.id is None, a new document is created with a Firestore-generated ID.
@@ -170,7 +242,9 @@ def add_media_item_to_firestore(item: MediaItem):
     """
     if local_media.enabled():
         # A local mock run has no Firestore: keep the item in a local file.
-        item.id = local_media.save(asdict(item), item.id)
+        # Same rule as Firestore below: a new item keeps only filled fields.
+        data = asdict(item) if item.id else stored_fields(item)
+        item.id = local_media.save(data, item.id)
         from common.studio_history import invalidate_owner_history
 
         invalidate_owner_history(item.user_email or "")
@@ -229,7 +303,16 @@ def add_media_item_to_firestore(item: MediaItem):
             doc_ref = db.collection(config.GENMEDIA_COLLECTION_NAME).document()
             if "id" in firestore_data:
                 del firestore_data["id"]
-            doc_ref.set(firestore_data)
+            # A new document stores only fields with a value: about 45 of the
+            # ~60 fields are empty on any one item. (An update keeps the full
+            # write, so a field can still be cleared.)
+            doc_ref.set(
+                {
+                    k: v
+                    for k, v in firestore_data.items()
+                    if _has_value(v) and k != "raw_data"
+                }
+            )
             # Set the new Firestore-generated ID back on the object
             item.id = doc_ref.id
             logger.info(
@@ -288,8 +371,14 @@ def field_names(dataclass_instance):
     return [f.name for f in dataclass_instance.__dataclass_fields__.values()]
 
 
-def _create_media_item_from_dict(doc_id: str, raw_item_data: dict) -> MediaItem:
-    """Helper to create a MediaItem from a Firestore document dictionary."""
+def _create_media_item_from_dict(
+    doc_id: str, raw_item_data: dict, keep_raw: bool = False
+) -> MediaItem:
+    """Helper to create a MediaItem from a Firestore document dictionary.
+
+    ``keep_raw`` keeps the stored document itself in ``raw_data`` (the
+    Library's Raw data tab), which lists only load the fields they need.
+    """
     if raw_item_data is None:
         return None
 
@@ -411,6 +500,8 @@ def _create_media_item_from_dict(doc_id: str, raw_item_data: dict) -> MediaItem:
         upscale_factor=raw_item_data.get("upscale_factor"),
         image_size=raw_item_data.get("image_size"),
     )
+    if keep_raw:
+        media_item.raw_data = dict(raw_item_data)
     return media_item
 
 
@@ -418,8 +509,11 @@ def get_media_item_by_id(
     item_id: str,
     *,
     caller_email: str | None = None,
+    keep_raw: bool = False,
 ) -> MediaItem | None:  # Assuming MediaItem class is defined/imported
     """Retrieve a media item by its Firestore document ID, scoped to its owner.
+
+    ``keep_raw`` also returns the stored document in ``raw_data``.
 
     This is a load-by-client-supplied-id path: ``item_id`` can originate from a
     client-controllable value (a Mesop ``WebEvent.key`` → ``selected_media_item_id``,
@@ -457,7 +551,7 @@ def get_media_item_by_id(
             owner = data.get("user_email")
             if owner and owner != caller and not config.SHARED_LIBRARY:
                 return None
-            return _create_media_item_from_dict(item_id, data)
+            return _create_media_item_from_dict(item_id, data, keep_raw)
         doc_ref = db.collection(config.GENMEDIA_COLLECTION_NAME).document(item_id)
         data = authz.authorize_read(
             doc_ref,
@@ -473,7 +567,7 @@ def get_media_item_by_id(
                 "(absent or caller not authorized)"
             )
             return None
-        return _create_media_item_from_dict(item_id, data)
+        return _create_media_item_from_dict(item_id, data, keep_raw)
     except Exception as e:
         logger.error(f"Error fetching media item by ID {item_id}: {e}")
         return None

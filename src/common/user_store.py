@@ -35,7 +35,9 @@ import logging
 import os
 import re
 import threading
+import time
 from pathlib import Path
+from typing import Any
 
 from common.identity import LOCAL_APP_ENVS
 from common.passwords import hash_password, password_problem
@@ -72,9 +74,39 @@ def valid_email(email: str | None) -> bool:
 
 
 def super_admin_email() -> str:
-    """The owner account (``SUPER_ADMIN_EMAIL``): the one admin who may change
-    other admins. Empty when unset."""
-    return normalize_email(os.environ.get("SUPER_ADMIN_EMAIL"))
+    """The owner account: the one admin who may change other admins.
+
+    ``SUPER_ADMIN_EMAIL`` when set. Otherwise the first admin the app made
+    (``BOOTSTRAP_ADMIN_EMAIL``), and failing that the oldest admin account,
+    so there is always an owner: the deploy script never set the variable,
+    which left every admin unable to change the others.
+    """
+    for name in ("SUPER_ADMIN_EMAIL", "BOOTSTRAP_ADMIN_EMAIL"):
+        email = normalize_email(os.environ.get(name))
+        if email:
+            return email
+    return _oldest_admin()
+
+
+_OWNER_TTL = 60.0  # seconds the oldest-admin answer is reused
+_owner_cache: dict[str, Any] = {"email": "", "at": 0.0, "store": None}
+
+
+def _oldest_admin() -> str:
+    """The admin with the earliest ``created_at`` (cached for a minute)."""
+    store = get_user_store()
+    now = time.monotonic()
+    if _owner_cache["store"] is store and now - _owner_cache["at"] < _OWNER_TTL:
+        return _owner_cache["email"]
+    try:
+        admins = [r for r in store.list_users() if r.get("role") == ROLE_ADMIN]
+    except Exception as exc:  # noqa: BLE001 - no owner beats a crash
+        logger.warning("Could not list users for the owner: %s", type(exc).__name__)
+        return ""
+    admins.sort(key=lambda r: (r.get("created_at") or "9999", r.get("email") or ""))
+    email = normalize_email(admins[0].get("email")) if admins else ""
+    _owner_cache.update(email=email, at=now, store=store)
+    return email
 
 
 def _now() -> str:
@@ -109,6 +141,21 @@ class UserStore:
 
     def _all(self) -> list[dict]:  # pragma: no cover - abstract
         raise NotImplementedError
+
+    def _remove(self, email: str) -> None:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    def delete(self, email: str) -> bool:
+        """Remove a disabled account. Only disabled ones: disable first, so a
+        delete never signs anyone out mid-session by surprise."""
+        key = normalize_email(email)
+        record = self._get(key) if key else None
+        if record is None:
+            return False
+        if record.get("active"):
+            raise UserStoreError("Disable the account before deleting it.")
+        self._remove(key)
+        return True
 
     # --- reads --------------------------------------------------------- #
     def get(self, email: str) -> dict | None:
@@ -233,6 +280,16 @@ class FileUserStore(UserStore):
         with self._lock:
             return [dict(r) for r in self._load().values()]
 
+    def _remove(self, email: str) -> None:
+        with self._lock:
+            data = self._load()
+            if data.pop(email, None) is None:
+                return
+            tmp = self.path.with_suffix(".tmp")
+            with tmp.open("w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, sort_keys=True)
+            os.replace(tmp, self.path)
+
 
 class FirestoreUserStore(UserStore):
     """Firestore store (collection ``studio_users``)."""
@@ -257,6 +314,9 @@ class FirestoreUserStore(UserStore):
 
     def _all(self) -> list[dict]:
         return [doc.to_dict() for doc in self._col.stream()]
+
+    def _remove(self, email: str) -> None:
+        self._col.document(email).delete()
 
 
 _store: UserStore | None = None

@@ -175,4 +175,62 @@ class LangManager extends LitElement {
   }
 }
 
+// Dropdowns always open downwards. A select (mat-select) near the bottom of
+// the window flips its panel above the field; move it back below and fit its
+// height to the room left, so the list scrolls inside itself. Lives here
+// because <lang-manager> is on every page; it runs once per page load.
+const ABOVE = 'mat-mdc-select-panel-above';
+
+function placeSelectBelow(pane) {
+  if (!pane.classList || !pane.classList.contains(ABOVE)) return;
+  const field = document.querySelector('.mat-mdc-select[aria-expanded="true"]');
+  if (!field) return;
+  const gap = 6;
+  const margin = 8;
+  const top = field.getBoundingClientRect().bottom;
+  pane.classList.remove(ABOVE);
+  pane.style.bottom = '';
+  const panel = pane.querySelector('.mat-mdc-select-panel');
+  // A usable list (at least 160px, never taller than the window); near the
+  // bottom it slides up over its field so every option stays on screen.
+  const room = Math.min(window.innerHeight - 2 * margin, Math.max(160, Math.floor(window.innerHeight - top - gap - margin)));
+  if (panel) panel.style.maxHeight = `min(275px, ${room}px)`;
+  const height = panel ? panel.getBoundingClientRect().height : 0;
+  const placed = Math.max(margin, Math.min(top, window.innerHeight - margin - height));
+  pane.style.top = `${Math.round(placed)}px`;
+}
+
+function watchOverlays(container) {
+  container.querySelectorAll(`.${ABOVE}`).forEach(placeSelectBelow);
+  // The overlay re-places the panel on scroll and resize: put it back each time.
+  new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === 'attributes') placeSelectBelow(r.target);
+      else r.addedNodes.forEach((n) => n.querySelectorAll && n.querySelectorAll(`.${ABOVE}`).forEach(placeSelectBelow));
+    }
+  }).observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+}
+
+function keepSelectsBelow() {
+  if (window.__gmSelectsBelow) return;
+  window.__gmSelectsBelow = true;
+  const found = document.querySelector('.cdk-overlay-container');
+  if (found) {
+    watchOverlays(found);
+    return;
+  }
+  // The overlay container is made on the first open.
+  const wait = new MutationObserver(() => {
+    const c = document.querySelector('body > .cdk-overlay-container');
+    if (!c) return;
+    wait.disconnect();
+    watchOverlays(c);
+  });
+  wait.observe(document.body, { childList: true });
+}
+
+try {
+  keepSelectsBelow();
+} catch (_) { /* never block the language setup */ }
+
 if (!customElements.get('lang-manager')) customElements.define('lang-manager', LangManager);

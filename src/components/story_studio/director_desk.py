@@ -32,6 +32,7 @@ from dataclasses import dataclass
 import mesop as me
 
 from common.i18n import tx
+from config.voice import voice_label
 from components.story_studio.set_cards import SetHandlers, asset_card, card_key
 from components.story_studio.widgets import tx_dots
 from services.story_models import (
@@ -835,7 +836,7 @@ def _render_voices_and_music(story: Story, busy: bool, h: DeskHandlers) -> None:
                 if story.voice_on and not all_on_camera:
                     me.select(
                         label="Voice",
-                        options=[me.SelectOption(label=v, value=v) for v in VOICES],
+                        options=[me.SelectOption(label=voice_label(v), value=v) for v in VOICES],
                         value=story.voice_name,
                         appearance="outline",
                         disabled=busy,

@@ -1312,11 +1312,18 @@ def _generate_and_save(
         state.generation_complete = False
         progress_start(state, _image_stages(bool(input_gcs_uris)))
         yield
-    base_prompt = brand_kit.apply(
-        base_prompt, brand_picker.resolve(app_state.user_email, state.brand_id)
-    )
-    final_prompt = _get_appended_prompt(base_prompt, state.num_images_to_generate)
     model_config_for_run = get_gemini_image_model_config(state.selected_model)
+    brand = brand_picker.resolve(app_state.user_email, state.brand_id)
+    # A prompt asking for a logo or text gets the brand logo as a reference.
+    send_uris = list(input_gcs_uris)
+    logo = brand_kit.logo_reference(base_prompt, brand)
+    room = not model_config_for_run or (
+        len(send_uris) < model_config_for_run.max_input_images
+    )
+    if logo and logo not in send_uris and room:
+        send_uris.append(logo)
+    base_prompt = brand_kit.apply(base_prompt, brand, bool(logo) and logo in send_uris)
+    final_prompt = _get_appended_prompt(base_prompt, state.num_images_to_generate)
     # final_prompt = base_prompt
 
     state.last_prompt = typed_prompt  # a retry adds the brand line again
@@ -1334,7 +1341,7 @@ def _generate_and_save(
         gcs_uris, execution_time, captions, grounding_info, all_thoughts = (
             generate_image_from_prompt_and_images(
                 prompt=final_prompt,
-                images=input_gcs_uris,
+                images=send_uris,
                 aspect_ratio=state.aspect_ratio,
                 gcs_folder="gemini_image_generations",
                 file_prefix="gemini_image",
@@ -1462,7 +1469,7 @@ def _generate_and_save(
             analytics_logger.error(f"Could not log the failed attempt: {log_ex}")
         state.is_generating = False
         state.generation_complete = True
-        yield from show_snackbar(state, f"An error occurred: {ex}")
+        yield from show_snackbar(state, friendly_error(ex))
 
     finally:
         state.is_generating = False
