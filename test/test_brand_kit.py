@@ -69,6 +69,18 @@ def test_prompt_line():
         ("ملصق بدون نص مع الشعار", True, False),
         ("ملصق عليه عبارة تخفيضات الصيف", False, True),
         ("بلا شعار ولا كتابة", False, False),
+        # Words to show ask for text even without the word "text".
+        ("A sign that says OPEN", False, True),
+        ('A sign that says "OPEN"', False, True),
+        ("A shop sign reading “Fresh Bread”", False, True),
+        ("A neon sign that reads 'Late Night'", False, True),
+        ("A mug with the words Good Morning", False, True),
+        ("A T-shirt with SALE printed on it", False, True),
+        ('A poster with "SALE" and our logo', True, True),
+        ("لافتة مكتوب عليها «مفتوح»", False, True),
+        ("A woman reads a book in a cafe", False, False),
+        ("She says hello to a friend", False, False),
+        ("A dog in the park, don't make it dark, it's sunny", False, False),
     ],
 )
 def test_logos_and_text_follow_the_prompt(prompt, logo, text):

@@ -169,7 +169,23 @@ def _refused(mark: str) -> re.Pattern:
 _REFUSES_LOGO = _refused(_LOGO)
 _REFUSES_TEXT = _refused(_TEXT)
 _ASKS_LOGO = re.compile(_LOGO, re.IGNORECASE)
-_ASKS_TEXT = re.compile(_TEXT, re.IGNORECASE)
+# Words to show are also a request for text, even without the word "text":
+# a quoted phrase ("OPEN", “Sale”, «افتح»), or a sign that says / reads
+# something ("a sign that says OPEN", "written across the front",
+# "مكتوب عليها"). A quote must stand alone, so the apostrophe in "don't"
+# never starts one.
+_QUOTED = (
+    r"\"[^\"\n]{1,80}\"|“[^”\n]{1,80}”|«[^»\n]{1,80}»"
+    r"|(?<![\w])'[^'\n]{1,80}'(?![\w])"
+)
+_SAYS = (
+    r"\b(?:that|which|it|and)\s+(?:says|reads|spells)\b"
+    r"|\b(?:says|reads|saying|reading|spells|spelling)\s*:?\s*(?-i:[A-Z0-9][A-Z0-9!&'-]+)\b"
+    r"|\b(?:written|printed|engraved|embroidered) (?:on|across|with)\b"
+    r"|\bwith the words?\b"
+    rf"|(?<![{_AR}])[وف]?(?:مكتوب|مكتوبة|يقول|تقول)(?:\s+عليها|\s+عليه)?(?![{_AR}])"
+)
+_ASKS_TEXT = re.compile(rf"{_TEXT}|{_QUOTED}|{_SAYS}", re.IGNORECASE)
 
 
 def wants_logo(prompt: str) -> bool:
