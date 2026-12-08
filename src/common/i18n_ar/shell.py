@@ -121,6 +121,19 @@ AR_TEXT: dict[str, str] = {
     "No price for": "بلا سعر",
     "Price changed in the catalog": "تغيّر السعر في الكتالوج",
     "Not in the catalog (list price used)": "غير موجود في الكتالوج (يُستخدم السعر المعلن)",
+    "All time": "كل الأوقات",
+    "Custom": "مخصّص",
+    "Dates": "التواريخ",
+    "Pick one or more people.": "اختر شخصًا واحدًا أو أكثر.",
+    "Estimated cost per week": "التكلفة التقديرية لكل أسبوع",
+    "Estimated cost per month": "التكلفة التقديرية لكل شهر",
+    "Home chat": "محادثة الرئيسية",
+    "Live": "مباشر",
+    "Film": "الفيلم",
+    "Model list check": "فحص قائمة النماذج",
+    "Google list prices for what each call made. Not a bill: free tiers, discounts and credits are not taken off.": (
+        "أسعار Google المعلنة لما أنتجه كل طلب. ليست فاتورة: لا تُخصم الحصص المجانية والخصومات والأرصدة."
+    ),
     # Users (pages/admin_users.py)
     "Add people, set their role and reset passwords. Only admins see this page.": (
         "أضف الأشخاص وحدّد أدوارهم وأعد تعيين كلمات المرور. هذه الصفحة للمشرفين فقط."
@@ -246,6 +259,20 @@ AR_TEXT: dict[str, str] = {
     "Fuel your creativity with Google's generative media models on Gemini Enterprise Agent Platform, plus custom workflows.": (
         "أطلق إبداعك بنماذج Google للوسائط التوليدية على Gemini Enterprise Agent Platform، مع مسارات عمل مخصّصة."
     ),
+    # System details, Model list tab (pages/config.py)
+    "Model list": "قائمة النماذج",
+    "Defaults": "النماذج الافتراضية",
+    "New models offered": "نماذج جديدة متاحة",
+    "New models not offered": "نماذج جديدة غير متاحة",
+    "Retired (hidden from the pickers)": "نماذج متوقفة (مخفية من القوائم)",
+    "Not recognised": "غير معروفة",
+    "Pick a family to offer one; it is looked up and priced first.": "اختر عائلة لإتاحة النموذج، وسيُبحث عنه ويُسعَّر أولًا.",
+    "Family": "العائلة",
+    "The model list has not been checked yet. It is checked once a day.": "لم تُفحص قائمة النماذج بعد. تُفحص مرة واحدة يوميًا.",
+    "The daily model check is off here (demo mode or MODEL_CATALOG_REFRESH=off).": (
+        "الفحص اليومي للنماذج متوقف هنا (وضع العرض أو MODEL_CATALOG_REFRESH=off)."
+    ),
+    "Only admins can add models.": "إضافة النماذج متاحة للمشرفين فقط.",
 }
 
 # (regex on the English text, Arabic template with {0}, {1}...) for text built at runtime.
@@ -296,4 +323,8 @@ PATTERNS: list[tuple[str, str]] = [
     (r"^Duration: (.+) seconds$", "المدة: {0} ثانية"),
     (r"^Error: ([\s\S]*)$", "خطأ: {0}"),
     (r"^Edit Template: (.*)$", "تعديل القالب: {0}"),
+    (r"^Model list checked on (.+)\. It is checked once a day\.$", "فُحصت قائمة النماذج في {0}. تُفحص مرة واحدة يوميًا."),
+    (r"^Last check failed: ([\s\S]*)$", "فشل آخر فحص: {0}"),
+    (r"^(\S+) will be looked up and priced, then offered\.$", "سيُبحث عن {0} ويُسعَّر، ثم يُتاح."),
+    (r"^Week of (.+)$", "أسبوع {0}"),
 ]

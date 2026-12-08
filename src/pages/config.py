@@ -14,6 +14,7 @@
 
 """Configuration page for the application."""
 
+import json
 from dataclasses import dataclass
 from typing import Callable
 
@@ -99,6 +100,9 @@ class PageState:
     active_tab: str = "details"
     show_template_dialog: bool = False
     selected_template_key: str | None = None
+    # Models tab: the family picked for each unrecognised model (id -> family).
+    add_family_json: str = "{}"
+    models_note: str = ""
 
 
 def on_load(e: me.LoadEvent):
@@ -182,6 +186,7 @@ def page():
                 Tab(key="details", label="Config Details", icon="list_alt"),
                 # Prompt Templates is hidden (audit A5): only the unlisted
                 # /banana-studio page used them. The data stays in Firestore.
+                Tab(key="models", label="Model list", icon="model_training"),
             ]
             _tab_group(
                 tabs=tabs,
@@ -191,6 +196,8 @@ def page():
 
             if state.active_tab == "details":
                 _render_config_details_tab(app_state=app_state)
+            elif state.active_tab == "models":
+                _render_models_tab()
 
             # Conditionally render the dialog, passing the derived template dict
             if state.show_template_dialog and selected_template:
@@ -370,3 +377,127 @@ def _render_prompt_templates_list(app_state: AppState):
                         # on_click=... # To be implemented later
                     ):
                         me.icon("delete")
+
+
+# ---------------------------------------------------------------- models tab
+#
+# The daily model list (services/model_catalog.py, audit M2): when it last ran,
+# each mode's default and its history, new models (added or not), retired
+# ones, and unrecognised models an admin can add to a family.
+
+_KIND_NAMES = {"image": "Image", "video": "Video", "music": "Music", "voice": "Voice"}
+_FAMILY_NAMES = {
+    "nano-banana": "Nano Banana (image)",
+    "omni": "Gemini Omni (video)",
+    "veo": "Veo (video)",
+    "lyria": "Lyria (music)",
+    "gemini-tts": "Gemini TTS (voice)",
+}
+
+
+def _muted(text: str) -> None:
+    me.text(text, style=me.Style(color=me.theme_var("on-surface-variant"), font_size=13))
+
+
+def _heading(text: str) -> None:
+    me.text(text, style=me.Style(font_weight=600, font_size=15, margin=me.Margin(top=20, bottom=6)))
+
+
+def _model_row(entry: dict, extra: str = "") -> None:
+    bits = [entry.get("tier", ""), entry.get("released", ""), extra]
+    with me.box(style=me.Style(display="flex", flex_direction="column", gap=2, padding=me.Padding.symmetric(vertical=6))):
+        me.text(entry.get("label") or entry.get("id", ""), style=me.Style(font_weight=500))
+        _muted(" · ".join(b for b in [entry.get("id", "")] + bits if b))
+        for url in (entry.get("sources") or [])[:3]:
+            me.link(text=url, url=url, open_in_new_tab=True, style=me.Style(font_size=12))
+
+
+def _render_models_tab() -> None:
+    from services import model_catalog
+    from services.studio_options import model_choices
+
+    state = me.state(PageState)
+    info = model_catalog.summary()
+    picks = json.loads(state.add_family_json or "{}")
+    with me.box(style=me.Style(padding=me.Padding(top=24, left=24, right=24, bottom=40), max_width=880)):
+        if info["refreshed_at"]:
+            _muted(f"Model list checked on {info['refreshed_at']}. It is checked once a day.")
+        elif info["enabled"]:
+            _muted("The model list has not been checked yet. It is checked once a day.")
+        else:
+            _muted("The daily model check is off here (demo mode or MODEL_CATALOG_REFRESH=off).")
+        if info["error"]:
+            _muted(f"Last check failed: {info['error']}")
+        if state.models_note:
+            _muted(state.models_note)
+
+        _heading("Defaults")
+        for kind, name in _KIND_NAMES.items():
+            _models, default = model_choices(kind)
+            with me.box(style=me.Style(display="flex", gap=8)):
+                me.text(name, style=me.Style(font_weight=500, min_width=60))
+                me.text(default.label if default else "-")
+        for item in info["history"][:5]:
+            _muted(f"{item['date']} · {_KIND_NAMES.get(item['kind'], item['kind'])}: {item['old']} → {item['new']}")
+
+        if info["added"]:
+            _heading("New models offered")
+            for entry in info["added"]:
+                _model_row(entry, entry.get("price_source", ""))
+        rest = [(e, "no confirmed price") for e in info["no_price"]]
+        rest += [(e, "much older than its family") for e in info["older"]]
+        rest += [(e, "lookup failed, tried again tomorrow") for e in info["failed"]]
+        if rest:
+            _heading("New models not offered")
+            for entry, why in rest:
+                _model_row(entry, why)
+        if info["retired"]:
+            _heading("Retired (hidden from the pickers)")
+            for model_id in info["retired"]:
+                _muted(model_id)
+        if info["unknown"]:
+            _heading("Not recognised")
+            _muted("Pick a family to offer one; it is looked up and priced first.")
+            for entry in info["unknown"]:
+                model_id = entry.get("id", "")
+                with me.box(style=me.Style(display="flex", align_items="center", gap=12, padding=me.Padding.symmetric(vertical=4))):
+                    me.text(model_id, style=me.Style(flex_grow=1))
+                    me.select(
+                        label="Family",
+                        key=f"family-{model_id}",
+                        value=picks.get(model_id, ""),
+                        options=[me.SelectOption(label=v, value=k) for k, v in _FAMILY_NAMES.items()],
+                        on_selection_change=on_pick_family,
+                        appearance="outline",
+                        style=me.Style(width=220),
+                    )
+                    me.button("Add", key=f"add-{model_id}", on_click=on_add_model, type="stroked", disabled=not picks.get(model_id))
+
+
+def on_pick_family(e: me.SelectSelectionChangeEvent):
+    state = me.state(PageState)
+    picks = json.loads(state.add_family_json or "{}")
+    picks[e.key.removeprefix("family-")] = e.value
+    state.add_family_json = json.dumps(picks)
+    yield
+
+
+def on_add_model(e: me.ClickEvent):
+    """Admins only: offer an unrecognised model as part of a family."""
+    from pages.settings import _is_admin
+    from services import model_catalog
+
+    state = me.state(PageState)
+    if not _is_admin():
+        state.models_note = "Only admins can add models."
+        yield
+        return
+    model_id = e.key.removeprefix("add-")
+    family = json.loads(state.add_family_json or "{}").get(model_id, "")
+    try:
+        model_catalog.add_to_family(model_id, family)
+        state.models_note = f"{model_id} will be looked up and priced, then offered."
+    except ValueError as err:
+        state.models_note = str(err)
+    yield
+

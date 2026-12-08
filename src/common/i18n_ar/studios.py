@@ -103,6 +103,15 @@ AR_TEXT: dict[str, str] = {
     "Please upload or select an image first.": "يُرجى رفع صورة أو اختيارها أولًا.",
     "Please select an image to continue with.": "يُرجى اختيار صورة للمتابعة.",
     "No images returned.": "لم تصل أي صور.",
+    # Why no image came back (models/gemini.py no_image_message)
+    "The model ran out of room before drawing the image. Try a shorter prompt or another shape.": (
+        "نفدت مساحة النموذج قبل رسم الصورة. جرّب وصفًا أقصر أو شكلًا آخر."
+    ),
+    "The model declined this prompt for safety reasons. Try rewording it.": "رفض النموذج هذا الوصف لأسباب تتعلق بالأمان. جرّب إعادة صياغته.",
+    "The model stopped to avoid copying existing work. Try rewording the prompt.": (
+        "توقف النموذج لتجنّب نسخ عمل موجود. جرّب إعادة صياغة الوصف."
+    ),
+    "The model returned no image. Try rewording the prompt.": "لم يُرجع النموذج أي صورة. جرّب إعادة صياغة الوصف.",
     "No images were generated, but the attempt was logged to the library.": (
         "لم تُنشأ أي صور، لكن المحاولة سُجّلت في المكتبة."
     ),

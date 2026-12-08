@@ -17,6 +17,14 @@
 from dataclasses import dataclass, field
 
 
+# The thinnest shapes. Probed live on 2026-12-07 (scripts/spikes/
+# image_ratio_probe.py, 1K): every model returns them, but Nano Banana 2.1
+# with Google Search grounding ran out of tokens at 1:8 (finish reason
+# MAX_TOKENS, no image) and worked with search off. So search is turned off
+# for these shapes (models/gemini.py).
+NO_SEARCH_RATIOS = frozenset({"1:8", "8:1", "1:4", "4:1"})
+
+
 @dataclass
 class GeminiImageModelConfig:
     """Configuration for a specific Gemini Image Generation model version."""
@@ -64,12 +72,21 @@ class GeminiImageModelConfig:
     supports_thinking: bool = False
     # Rough wall-clock time for one generation, shown as a hint while it runs.
     typical_generation_seconds: int = 15
+    # Ranking (services/studio_options.model_choices): the default is the
+    # newest "standard" model with a known price. `released` is the date the
+    # model became available to this app (ISO date); `tier` is "budget",
+    # "standard" or "premium" within its `family`.
+    released: str = ""
+    tier: str = "standard"
+    family: str = "nano-banana"
 
 
 # Single source of truth
 GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
     GeminiImageModelConfig(
         version_id="3.0-pro",
+        released="2025-11-17",
+        tier="premium",
         model_name="gemini-3-pro-image",
         display_name="Gemini 3 Pro",
         typical_generation_seconds=30,
@@ -82,6 +99,8 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
     ),
     GeminiImageModelConfig(
         version_id="3.1-flash",
+        released="2026-06-01",
+        tier="standard",
         model_name="gemini-3.1-flash-image",
         display_name="Gemini 3.1 Flash",
         button_label="2",
@@ -120,6 +139,8 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
     ),
     GeminiImageModelConfig(
         version_id="3.1-flash-lite",
+        released="2026-07-09",
+        tier="budget",
         model_name="gemini-3.1-flash-lite-image",
         display_name="Gemini 3.1 Flash-Lite",
         button_label="2 Lite",
@@ -158,6 +179,8 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
     ),
     GeminiImageModelConfig(
         version_id="nano-banana-2.1",
+        released="2026-10-06",
+        tier="standard",
         model_name="gemini-nano-banana-2.1",
         display_name="Gemini Nano Banana 2.1",
         button_label="2.1",
@@ -168,7 +191,8 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
         # stays False. See nanobanana-2.1-spike-2026-10-06.md.
         requires_base_url=False,
         # Doc: 15 aspect ratios, including 9:21. Ordered to match the sibling
-        # gemini-3.1-flash-image entry, with the 2.1-only 9:21 appended.
+        # gemini-3.1-flash-image entry, with the 2.1-only 9:21 appended. The
+        # extreme ones were probed live (see NO_SEARCH_RATIOS).
         supported_aspect_ratios=[
             "1:1",
             "3:2",

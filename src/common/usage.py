@@ -238,6 +238,7 @@ def _store(item: dict) -> None:
                 doc = event(**item, fetch=not _exiting.is_set())
             _db().collection(COLLECTION).document(doc["event_id"]).set(doc)
             _stats["stored"] += 1
+            _note_used(item)
             return
         except Exception:
             if attempt + 1 < WRITE_ATTEMPTS and not _exiting.is_set():
@@ -255,6 +256,29 @@ def _store(item: dict) -> None:
                     item.get("event_id"),
                     exc_info=True,
                 )
+
+
+_used_seen: set[tuple[str, str]] = set()
+
+
+def _note_used(item: dict) -> None:
+    """A person's first good generation with a model hides its NEW badge for
+    them (audit M3). Once per person and model per process; never raises."""
+    owner, model = item.get("owner") or "", item.get("model") or ""
+    if item.get("status") != "success" or "@" not in owner or not model:
+        return
+    try:
+        from config.pricing import model_key
+
+        pair = (owner, model_key(model))
+        if pair in _used_seen:
+            return
+        _used_seen.add(pair)
+        from common.user_store import get_user_store
+
+        get_user_store().mark_model_used(owner, pair[1])
+    except Exception:  # pylint: disable=broad-except
+        logger.debug("usage: could not note a used model", exc_info=True)
 
 
 def _run_writer() -> None:
@@ -364,12 +388,29 @@ def record(
 LOAD_PAGE_SIZE = 1000
 
 
-def load(owner: str | None, days: int) -> list[dict]:
-    """Events of the last `days` days: one person's, or everyone's (None).
-    Reads every event since then by time, a page at a time (a single-field
-    index, no cap), and keeps one person's here."""
-    since = time.time() - days * 86400
-    base = _db().collection(COLLECTION).where("at", ">=", since).order_by("at")
+def load(
+    owner: str | list[str] | None,
+    days: int | None = None,
+    *,
+    start: float | None = None,
+    end: float | None = None,
+) -> list[dict]:
+    """Events in a period: one person's, a few people's (a list) or
+    everyone's (None).
+
+    The period is the last `days` days, or `start` to `end` (epoch seconds;
+    None on either side is open, so neither is all time). Reads every event in
+    it by time, a page at a time (a single-field index, no cap), and keeps the
+    chosen people's here.
+    """
+    if days is not None and start is None:
+        start = time.time() - days * 86400
+    base = _db().collection(COLLECTION)
+    if start is not None:
+        base = base.where("at", ">=", start)
+    if end is not None:
+        base = base.where("at", "<=", end)
+    base = base.order_by("at")
     rows: list[dict] = []
     last = None
     while True:
@@ -379,18 +420,96 @@ def load(owner: str | None, days: int) -> list[dict]:
         if len(page) < LOAD_PAGE_SIZE:
             break
         last = page[-1]
-    if owner:
-        rows = [r for r in rows if r.get("owner") == owner]
+    owners = [owner] if isinstance(owner, str) else owner
+    if owners is not None:
+        wanted = set(owners)
+        rows = [r for r in rows if r.get("owner") in wanted]
     return rows
 
 
-def summarize(events: list[dict], days: int, now: float | None = None) -> dict:
-    """Totals for the page: overall, per model, per day (every day of the
-    period, zero when unused) and per person."""
+DAILY_UP_TO_DAYS = 92  # longer periods are shown by week, then by month
+WEEKLY_UP_TO_DAYS = 730
+
+
+def _bucket(span_days: int) -> str:
+    if span_days <= DAILY_UP_TO_DAYS:
+        return "day"
+    return "week" if span_days <= WEEKLY_UP_TO_DAYS else "month"
+
+
+def _bucket_key(day: datetime.date, bucket: str) -> datetime.date:
+    if bucket == "week":
+        return day - datetime.timedelta(days=day.weekday())  # Monday
+    if bucket == "month":
+        return day.replace(day=1)
+    return day
+
+
+def _bucket_keys(first: datetime.date, last: datetime.date, bucket: str) -> list[str]:
+    keys, day = [], _bucket_key(first, bucket)
+    while day <= last:
+        keys.append(day.isoformat())
+        if bucket == "day":
+            day += datetime.timedelta(days=1)
+        elif bucket == "week":
+            day += datetime.timedelta(days=7)
+        else:
+            day = (day.replace(day=28) + datetime.timedelta(days=4)).replace(day=1)
+    return keys
+
+
+def _priced(e: dict) -> tuple[float | None, bool]:
+    """The event's cost, re-priced from its billing units when it was stored
+    without one (older events, or a price added since). (cost, unpriced)."""
+    cost = e.get("cost")
+    if cost is not None and e.get("pricing_status") != "unavailable":
+        return float(cost), False
+    try:
+        again, _details = pricing.estimate_details(
+            e.get("model") or "",
+            e.get("billing_units") or {},
+            e.get("status") or "success",
+            at=e.get("at"),
+            fetch=False,
+            location=e.get("location") or None,
+        )
+    except Exception:  # pylint: disable=broad-except
+        again = None
+    if again is None:
+        return None, True
+    return float(again), False
+
+
+def summarize(
+    events: list[dict],
+    days: int | None = None,
+    now: float | None = None,
+    *,
+    start: float | None = None,
+    end: float | None = None,
+) -> dict:
+    """Totals for the page: overall, per model, per product, per person, and
+    cost over time (every day of the period, zero when unused; by week or
+    month when the period is long).
+
+    The period is the last `days` days, or `start` to `end` (None: from the
+    first event, to today). An event stored without a price is re-priced
+    from its billing units, so only real gaps count as unpriced.
+    """
     now = now if now is not None else time.time()
-    today = datetime.datetime.fromtimestamp(now, datetime.UTC).date()
-    day_keys = [(today - datetime.timedelta(days=d)).isoformat() for d in range(days - 1, -1, -1)]
-    per_day = {d: 0.0 for d in day_keys}
+    to_date = lambda ts: datetime.datetime.fromtimestamp(ts, datetime.UTC).date()  # noqa: E731
+    today = to_date(now)
+    last = min(to_date(end), today) if end is not None else today
+    if days is not None and start is None:
+        first = today - datetime.timedelta(days=days - 1)
+    elif start is not None:
+        first = to_date(start)
+    else:
+        seen = [e["day"] for e in events if e.get("day")]
+        first = datetime.date.fromisoformat(min(seen)) if seen else last
+    first = min(first, last)
+    bucket = _bucket((last - first).days + 1)
+    per_day = {d: 0.0 for d in _bucket_keys(first, last, bucket)}
     per_model: dict[str, dict] = defaultdict(
         lambda: {
             "calls": 0,
@@ -399,6 +518,7 @@ def summarize(events: list[dict], days: int, now: float | None = None) -> dict:
             "priced": 0,
             "cost": 0.0,
             "kind": "",
+            "features": set(),
         }
     )
     per_feature: dict[str, dict] = defaultdict(
@@ -411,46 +531,40 @@ def summarize(events: list[dict], days: int, now: float | None = None) -> dict:
         }
     )
     per_owner: dict[str, dict] = defaultdict(
-        lambda: {"calls": 0, "unpriced": 0, "priced": 0, "cost": 0.0}
+        lambda: {"calls": 0, "failed": 0, "unpriced": 0, "priced": 0, "cost": 0.0}
     )
     total = {"calls": 0, "failed": 0, "unpriced": 0, "priced": 0, "cost": 0.0}
     for e in events:
-        unpriced = e.get("pricing_status") == "unavailable" or e.get("cost") is None
-        cost = float(e.get("cost") or 0)
+        priced_cost, unpriced = _priced(e)
+        cost = priced_cost or 0.0
         failed = e.get("status") != "success"
-        m = per_model[e.get("model") or "unknown"]
-        m["calls"] += 1
-        m["failed"] += int(failed)
-        m["unpriced"] += int(unpriced)
-        m["priced"] += int(not unpriced)
-        m["cost"] += cost
-        m["kind"] = e.get("kind") or m["kind"]
         feature = e.get("feature") or ""
+        m = per_model[e.get("model") or "unknown"]
+        m["kind"] = e.get("kind") or m["kind"]
+        if unpriced:
+            m["features"].add(feature or e.get("page") or "")
+        rows = [m, per_owner[e.get("owner") or "unknown"], total]
         if feature:
-            f = per_feature[feature]
-            f["calls"] += 1
-            f["failed"] += int(failed)
-            f["unpriced"] += int(unpriced)
-            f["priced"] += int(not unpriced)
-            f["cost"] += cost
-        o = per_owner[e.get("owner") or "unknown"]
-        o["calls"] += 1
-        o["unpriced"] += int(unpriced)
-        o["priced"] += int(not unpriced)
-        o["cost"] += cost
-        total["calls"] += 1
-        total["failed"] += int(failed)
-        total["unpriced"] += int(unpriced)
-        total["priced"] += int(not unpriced)
-        total["cost"] += cost
-        if e.get("day") in per_day:
-            per_day[e["day"]] += cost
+            rows.append(per_feature[feature])
+        for row in rows:
+            row["calls"] += 1
+            row["failed"] += int(failed)
+            row["unpriced"] += int(unpriced)
+            row["priced"] += int(not unpriced)
+            row["cost"] += cost
+        day = e.get("day") or (to_date(e["at"]).isoformat() if e.get("at") else "")
+        if day:
+            key = _bucket_key(datetime.date.fromisoformat(day), bucket).isoformat()
+            if key in per_day:
+                per_day[key] += cost
     if not total["priced"]:
         total["cost"] = None
     for row in (*per_model.values(), *per_feature.values(), *per_owner.values()):
         if not row["priced"]:
             row["cost"] = None
         row.pop("priced")
+    for row in per_model.values():
+        row["features"] = sorted(f for f in row["features"] if f)
     total.pop("priced")
     models = sorted(
         ({"model": k, **v} for k, v in per_model.items()),
@@ -468,6 +582,7 @@ def summarize(events: list[dict], days: int, now: float | None = None) -> dict:
         "total": total,
         "models": models,
         "features": features,
+        "bucket": bucket,
         "days": [{"day": d, "cost": round(c, 4)} for d, c in per_day.items()],
         "owners": owners,
     }

@@ -95,6 +95,9 @@ def public_user(record: dict) -> dict:
     }
 
 
+USED_MODELS_KEEP = 100
+
+
 class UserStore:
     """Shared logic; subclasses implement ``_get``, ``_put`` and ``_all``."""
 
@@ -160,7 +163,7 @@ class UserStore:
         record = self._get(key)
         if record is None:
             raise UserStoreError("No such user.")
-        allowed = {"name", "role", "active", "verified", "password_hash", "last_login"}
+        allowed = {"name", "role", "active", "verified", "password_hash", "last_login", "used_models"}
         unknown = set(fields) - allowed
         if unknown:
             raise UserStoreError(f"Can't change {', '.join(sorted(unknown))}.")
@@ -169,6 +172,22 @@ class UserStore:
         record = {**record, **fields}
         self._put(key, record)
         return record
+
+    def used_models(self, email: str) -> list[str]:
+        """Models this person has generated with (the NEW badge hides for them)."""
+        record = self.get(email) or {}
+        return [str(m) for m in record.get("used_models") or []]
+
+    def mark_model_used(self, email: str, model: str) -> bool:
+        """Remember a model the person generated with; True when it was new."""
+        record = self.get(email)
+        if record is None or not model:
+            return False
+        used = [str(m) for m in record.get("used_models") or []]
+        if model in used:
+            return False
+        self.update(email, used_models=(used + [model])[-USED_MODELS_KEEP:])
+        return True
 
     def set_password(self, email: str, password: str) -> dict:
         return self.update(email, password_hash=hash_password(password))
