@@ -1426,7 +1426,13 @@ class MockStoryBackend:
 
     def save_to_library(self, story: Story, final_uri: str, owner: str) -> str:
         self._sleep(0.3, 0.6)
-        return "demo-library-item"
+        from common import local_media
+
+        if not local_media.enabled():
+            return "demo-library-item"
+        # A local mock run keeps a Library item in .local/, so films can be
+        # checked in the Library without Google Cloud.
+        return add_film_item(film_media_item(story, final_uri, owner, "demo"))
 
     def save_upload(self, data: bytes, mime_type: str) -> str:
         ext = _UPLOAD_EXT.get(mime_type)
@@ -1443,6 +1449,55 @@ class MockStoryBackend:
 # ---------------------------------------------------------------------------
 # Agent Platform backend (real mode)
 # ---------------------------------------------------------------------------
+
+
+def film_media_item(story: Story, final_uri: str, owner: str, default_model: str):
+    """The Library item of a finished film (one per film, updated in place)."""
+    from common.metadata import MediaItem
+
+    # The model that really made the clips (a film can mix engines).
+    used = [s.video_model_used for s in story.scenes if s.video_model_used]
+    style = STYLE_BY_ID.get(story.style, {}).get("label", story.style)
+    return MediaItem(
+        id=story.library_id or None,
+        user_email=owner,
+        gcsuri=final_uri,
+        mime_type="video/mp4",
+        media_type="video",
+        mode="story_studio",
+        model=max(set(used), key=used.count) if used else default_model,
+        prompt=story.idea,
+        original_prompt=story.idea,
+        aspect=story.aspect_ratio,
+        resolution=story_resolution(story),
+        duration=float(sum(s.duration for s in story.scenes)),
+        thumbnail_uri=story.cover_uri or None,
+        reference_image=story.cover_uri or None,
+        captions=[s.narration for s in story.scenes],
+        source_uris=[s.clip_uri for s in story.scenes if s.clip_uri],
+        comment=f"Film Studio: {story.title} ({style})",
+        status="complete",
+    )
+
+
+def add_film_item(item) -> str:
+    """Write a film's Library item and return its id. Raises when it can't be
+    saved, so the film shows the error and a retry."""
+    from common.metadata import add_media_item_to_firestore
+
+    try:
+        # Updates the film's item in place (one per film).
+        add_media_item_to_firestore(item)
+    except Exception:
+        if not item.id:
+            raise
+        # Its old item was deleted or can't be written: add a new one.
+        logger.warning("Library item %s not updated; adding a new one", item.id)
+        item.id = None
+        add_media_item_to_firestore(item)
+    if not item.id:
+        raise GenerationError("The film could not be saved to your Library.")
+    return item.id
 
 
 def _gcs_fetch(uri: str, path: str) -> None:
@@ -2899,44 +2954,9 @@ class VertexStoryBackend:
         )
 
     def save_to_library(self, story: Story, final_uri: str, owner: str) -> str:
-        from common.metadata import (
-            MediaItem,
-            add_media_item_to_firestore,
+        return add_film_item(
+            film_media_item(story, final_uri, owner, self.cfg.STORY_VIDEO_MODEL)
         )
-
-        # The model that really made the clips (a film can mix engines).
-        used = [s.video_model_used for s in story.scenes if s.video_model_used]
-        item = MediaItem(
-            id=story.library_id or None,
-            user_email=owner,
-            gcsuri=final_uri,
-            mime_type="video/mp4",
-            media_type="video",
-            mode="story_studio",
-            model=max(set(used), key=used.count) if used else self.cfg.STORY_VIDEO_MODEL,
-            prompt=story.idea,
-            original_prompt=story.idea,
-            aspect=story.aspect_ratio,
-            resolution=story_resolution(story),
-            duration=float(sum(s.duration for s in story.scenes)),
-            thumbnail_uri=story.cover_uri or None,
-            reference_image=story.cover_uri or None,
-            captions=[s.narration for s in story.scenes],
-            source_uris=[s.clip_uri for s in story.scenes if s.clip_uri],
-            comment=f"Film Studio: {story.title} ({STYLE_BY_ID.get(story.style, {}).get('label', story.style)})",
-            status="complete",
-        )
-        try:
-            # Updates the film's item in place (one per film).
-            add_media_item_to_firestore(item)
-        except Exception:
-            if not item.id:
-                raise
-            # Its old item was deleted or can't be written: add a new one.
-            logger.warning("Library item %s not updated; adding a new one", item.id)
-            item.id = None
-            add_media_item_to_firestore(item)
-        return item.id or ""
 
     def save_upload(self, data: bytes, mime_type: str) -> str:
         from common.storage import store_to_gcs

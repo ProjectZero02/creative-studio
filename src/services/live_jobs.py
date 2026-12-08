@@ -801,7 +801,7 @@ def _real_video(job: LiveJob) -> RunResult:
 
 def _real_omni(job: LiveJob, settings: dict[str, str]) -> RunResult:
     """Gemini Omni in every mode, as pages/veo.py build_omni_request does."""
-    from common.metadata import MediaItem, add_media_item_to_firestore
+    from common.metadata import add_media_item_to_firestore
     from common.utils import create_display_url
     from config.omni_models import get_omni_model_config
     from config.video_studio_models import (
@@ -811,6 +811,7 @@ def _real_omni(job: LiveJob, settings: dict[str, str]) -> RunResult:
     )
     from models.omni import generate_omni_video
     from models.requests import APIReferenceImage, OmniVideoGenerationRequest
+    from services.omni_library import omni_media_item
 
     mode = _video_mode(job, settings)
     omni = omni_mode(mode)
@@ -838,25 +839,23 @@ def _real_omni(job: LiveJob, settings: dict[str, str]) -> RunResult:
     )
     job.progress(1)
     job.progress(2)
+    started = time.time()
     gcs_uri, _interaction = generate_omni_video(request)
+    took = time.time() - started
     if not gcs_uri:
         raise RuntimeError("The video model returned no video.")
     job.progress(3)
     cfg = get_omni_model_config(model)
     try:
         add_media_item_to_firestore(
-            MediaItem(
-                gcs_uris=[gcs_uri],
+            omni_media_item(
+                request,
+                gcs_uri,
+                job.owner,
+                model_name=cfg.model_name if cfg else model,
+                generation_time=took,
                 prompt=job.prompt
                 or f"{STUDIO_MODE_LABELS.get(mode)} to {request.resolution}",
-                mime_type="video/mp4",
-                aspect=request.aspect_ratio,
-                resolution=request.resolution,
-                duration=float(request.duration_seconds)
-                if mode not in VIDEO_INPUT_MODES
-                else None,
-                user_email=job.owner,
-                model=cfg.model_name if cfg else model,
                 mode=mode,
                 comment=f"Generated from Home via Gemini Omni mode: {omni}",
             )

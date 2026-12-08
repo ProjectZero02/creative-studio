@@ -335,7 +335,7 @@ def _load_form(story: Story) -> None:
     s.speech_mode = story.speech_mode
     s.shots = "one" if story.one_take else ("several" if story.scenes else "auto")
     s.brand_id = story.brand_id or ("none" if not story.brand_json else "")
-    s.duration_text = (
+    s.duration_text = story_director.duration_choice(
         f"{story.target_seconds}s" if getattr(story, "target_seconds", 0) else ""
     )
     s.resolution = getattr(story, "resolution", "") or ""
@@ -998,6 +998,7 @@ def _setup_handlers() -> setup_view.SetupHandlers:
             on_script_blur=on_script_blur,
             on_duration_live=on_duration_live,
             on_duration_blur=on_duration_blur,
+            on_duration_select=on_duration_select,
             on_pacing=on_pacing,
             on_shots=on_shots,
             on_speech=on_speech,
@@ -1053,8 +1054,10 @@ def on_script_blur(e: me.InputBlurEvent):
 
 
 def _set_duration_text(text: str) -> None:
+    """Set the film length; only the dropdown's lengths are kept (audit S8)."""
     s = me.state(StoryState)
-    s.duration_text = " ".join(str(text or "").split())[:24]
+    text = " ".join(str(text or "").split())[:24]
+    s.duration_text = story_director.duration_choice(text)
     secs = story_director.parse_duration_text(s.duration_text)
     s.target_seconds = int(secs or 0)
     if secs:
@@ -1068,6 +1071,11 @@ def on_duration_live(e: me.WebEvent):
 
 def on_duration_blur(e: me.InputBlurEvent):
     _set_duration_text(e.value)
+
+
+def on_duration_select(e: me.SelectSelectionChangeEvent):
+    """The Setup duration dropdown ("auto" is Gemini's choice)."""
+    _set_duration_text("" if e.value == "auto" else e.value)
 
 
 def on_pacing(e: me.ClickEvent):
@@ -1499,9 +1507,14 @@ def on_generate_scenario(e: me.ClickEvent):
         existing = get_store().get(s.story_id, owner) if s.story_id else None
         old_set = existing.set_id if existing else ""
         old_refs = existing.references_json if existing else ""
+        # A new look (audit S9): the old brief, visual grammar and set all
+        # carry the old style into the prompts, so none of them is kept.
+        restyled = existing is not None and "style" in setup_view.setup_changes(s, existing)
         story = existing or Story()
-        if story.idea != idea:
-            story.brief = ""  # a new idea: Gemini writes a new brief
+        if story.idea != idea or restyled:
+            story.brief = ""  # a new idea or look: Gemini writes a new brief
+        if restyled:
+            story.visual_grammar = ""
         story.input_mode = s.input_mode if s.input_mode in ("idea", "script") else "idea"
         story.raw_script = s.raw_script if story.input_mode == "script" else ""
         story.one_take = setup_view.one_take_of(s)
@@ -1535,7 +1548,9 @@ def on_generate_scenario(e: me.ClickEvent):
         picked = s.create_set_id
         if picked and get_set_store().get(picked, owner) is None:
             picked = ""
-        if refs and old_set and not picked and story.references_json == old_refs:
+        if restyled and picked == old_set:
+            picked = ""  # the old set was made in the old style; a set picked by hand stays
+        if refs and old_set and not picked and story.references_json == old_refs and not restyled:
             # Same references as last time: keep the set made from them
             # instead of saving another copy.
             story.set_id = old_set
@@ -2800,6 +2815,19 @@ def on_render(e: me.ClickEvent):
     s.step = "video"
 
 
+def on_save_library(e: me.ClickEvent):
+    """Save the finished film to the Library again, after a failed save."""
+    s = me.state(StoryState)
+    s.error = ""
+    try:
+        story_jobs.save_film_to_library(s.story_id, _owner())
+    except Exception as exc:
+        s.error = story_jobs.friendly_error(exc)
+    else:
+        s.notice = "Saved to your Library."
+    _reload_story()
+
+
 def _alt_cost(story: Story) -> float:
     """What the second-language film adds (see setup_view.alt_cost)."""
     bp = story_director.setup_blueprint(
@@ -2914,6 +2942,7 @@ def _timeline_handlers() -> timeline_view.TimelineHandlers:
             scene_task=_scene_task,
             fmt_secs=_fmt_secs,
             on_render=on_render,
+            on_save_library=on_save_library,
         )
     return _TIMELINE_HANDLERS
 

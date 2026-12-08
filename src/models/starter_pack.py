@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 
 import models.gemini as gemini
+from common.error_handling import GenerationError
 from models.image_models import generate_virtual_models
 from models.virtual_model_generator import VirtualModelGenerator, DEFAULT_PROMPT
 
@@ -33,9 +34,10 @@ def generate_starter_pack_from_look(look_image_uri: str) -> str:
         gcs_folder="starter_pack_generations",
         file_prefix="starter_pack_from_look",
     )
-    if generated_images:
+    if generated_images and generated_images[0]:
         return generated_images[0]
-    return ""
+    # An empty result is a failure, not a kit: say so instead of showing nothing.
+    raise GenerationError("Gemini returned no brand kit. Try again, or try another look.")
 
 def generate_look_from_starter_pack(
     starter_pack_uri: str, model_image_uri: str
@@ -49,9 +51,9 @@ def generate_look_from_starter_pack(
         gcs_folder="starter_pack_generations",
         file_prefix="look_from_starter_pack",
     )
-    if generated_images:
+    if generated_images and generated_images[0]:
         return generated_images[0]
-    return ""
+    raise GenerationError("Gemini returned no look. Try again, or try another kit or model.")
 
 def generate_virtual_model() -> str:
     """Generates a virtual model image."""

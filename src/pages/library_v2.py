@@ -23,7 +23,12 @@ import mesop as me
 
 from common import library_marks as marks_store
 from common.analytics import log_ui_click
-from common.metadata import MediaItem, get_media_for_page, get_media_item_by_id
+from common.metadata import (
+    MediaItem,
+    matches_type_filters,
+    get_media_for_page,
+    get_media_item_by_id,
+)
 from common.utils import (
     create_display_url,
     get_media_type,
@@ -95,11 +100,8 @@ def _save_marks(pagestate: PageState, marks: dict) -> None:
 
 
 def _passes(item: MediaItem, type_filters: list[str], error_filter: str) -> bool:
-    mime = item.mime_type or ""
-    if type_filters and "all" not in type_filters:
-        kinds = {"videos": "video/", "images": "image/", "audio": "audio/", "music": "audio/"}
-        if not any(mime.startswith(kinds.get(t, "?")) for t in type_filters):
-            return False
+    if not matches_type_filters(item.mime_type or "", type_filters, item.mode or ""):
+        return False
     has_error = bool(item.error_message)
     if error_filter == "no_errors" and has_error:
         return False
@@ -441,6 +443,7 @@ def library_content():
                     me.ButtonToggleButton(label="Images", value="images"),
                     me.ButtonToggleButton(label="Videos", value="videos"),
                     me.ButtonToggleButton(label="Audio", value="audio"),
+                    me.ButtonToggleButton(label="Films", value="films"),
                 ],
                 multiple=True,
                 hide_selection_indicator=True,

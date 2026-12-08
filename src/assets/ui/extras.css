@@ -243,3 +243,11 @@ html body .gm-lightbox { backdrop-filter: blur(2px); }
   .gm-lightbox-panel { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; }
   .gm-lightbox-body { padding: 60px 16px 16px; }
 }
+
+/* An open dialog (components/dialog.py: a fixed, z-index 1000 overlay) sits in
+   a page child layered at z-index 1, below the open sidebar (20). Lift that
+   child while a dialog is open, as for the lightbox above, so the sidebar
+   never covers the dialog. */
+html body .gm-page > :has([style*="position: fixed"][style*="display: block"][style*="z-index: 1000"]) {
+  z-index: 1000 !important;
+}

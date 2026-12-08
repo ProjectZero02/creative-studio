@@ -63,9 +63,10 @@ from components.library.library_chooser_button import library_chooser_button
 from components.omni_button.omni_button import omni_button
 from components.page_scaffold import page_frame, page_scaffold
 from components.shop_the_look.config_panel import config_panel
-from components.shop_the_look.look_selection import look_selection
+from components.shop_the_look.look_selection import look_selection, on_continue_click
 from components.shop_the_look.model_selection import model_selection
 from components.shop_the_look.results_display import results_display
+from models.shop_the_look_handlers import on_click_vto_look
 from components.snackbar import snackbar
 from components.veo_button.veo_button import veo_button
 from components.demo_gate import refused as demo_refused
@@ -653,6 +654,7 @@ def _shop_the_look_flow():
             look_selection()
         else:
             results_display()
+    _look_bar(ls)
 
     with me.box(classes="gm-demo-manage"):
         me.button(
@@ -664,6 +666,73 @@ def _shop_the_look_flow():
     if state.show_look_config:
         with me.box(classes="gm-demo-card"):
             config_panel()
+
+
+def _look_bar(ls: LookState) -> None:
+    """The next step, always in view: Continue once clothing is picked, then
+    Generate (audit S6)."""
+    if not ls.reference_image_gcs_model:
+        return
+    picked = any(a.selected for a in ls.articles)
+    with me.box(classes="gm-demo-bar gm-demo-bar-sticky", key="look_bar"):
+        with me.box(classes="gm-demo-bar-settings"):
+            if not ls.look:
+                ctext(
+                    "Clothing picked" if picked else "Pick clothing for the look",
+                    "gm-demo-muted",
+                )
+        with me.box(classes="gm-demo-bar-actions"):
+            me.button(
+                "Start over",
+                on_click=on_look_start_over,
+                type="stroked",
+                disabled=ls.is_loading,
+            )
+            if not ls.look:
+                with me.box(classes="gm-demo-primary"):
+                    me.button(
+                        "Continue",
+                        on_click=on_continue_click,
+                        type="flat",
+                        disabled=not picked,
+                        key="look_continue",
+                    )
+            elif not ls.result_image_gcs_uri:
+                with me.box(classes="gm-demo-primary"):
+                    me.button(
+                        "Generate",
+                        on_click=on_click_vto_look,
+                        type="flat",
+                        disabled=ls.is_loading,
+                        key="look_generate",
+                    )
+
+
+def on_look_start_over(e: me.ClickEvent):  # pylint: disable=unused-argument
+    """Back to choosing a model, keeping the loaded models and catalog."""
+    ls = me.state(LookState)
+    ls.reference_image_gcs_model = ""
+    ls.reference_image_display_url_model = ""
+    ls.reference_image_gcs_clothing = []
+    ls.reference_image_display_urls_clothing = []
+    ls.result_image_gcs_uri = ""
+    ls.result_image_display_url = ""
+    ls.result_video_gcs_uri = ""
+    ls.result_video_display_url = ""
+    ls.result_gcs_uris = []
+    ls.result_display_urls = []
+    ls.progression_images = []
+    ls.retry_progression_images = []
+    ls.alternate_display_urls = []
+    ls.look_description = ""
+    ls.look = 0
+    ls.error_message = ""
+    ls.tryon_started = False
+    ls.retry_counter = 0
+    for item in ls.articles:
+        item.selected = False
+        item.available_to_select = True
+    yield
 
 
 def on_retry_look_load(e: me.ClickEvent):  # pylint: disable=unused-argument

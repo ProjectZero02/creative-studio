@@ -280,7 +280,9 @@ def _item_style(active: bool, minimized: bool) -> me.Style:  # pylint: disable=u
         padding=me.Padding.symmetric(horizontal=10),
         border_radius=ITEM_SIZE // 2,
         justify_content="flex-start",
-        background=("var(--gm-active-nav)" if active else "transparent"),
+        # No inline fill when inactive: an inline "transparent" beat the
+        # stylesheet's hover fill (studio.src.css .gm-nav ...:hover).
+        background="var(--gm-active-nav)" if active else None,
         color=me.theme_var("on-surface"),
         font_weight=600 if active else 400,
         margin=me.Margin(bottom=2),

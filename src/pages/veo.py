@@ -28,7 +28,6 @@ from common.error_handling import AsyncVeoPollingFailedError, GenerationError
 from common import brand_kit, prompt_settings, usage
 from common.i18n import t, tr, tx
 from common.metadata import (
-    MediaItem,
     add_media_item_to_firestore,
     get_media_item_by_id,
 )
@@ -99,6 +98,7 @@ from models.omni import find_missing_required_media, generate_omni_video
 from models.requests import OmniVideoGenerationRequest
 from models.veo import APIReferenceImage, VideoGenerationRequest, generate_video
 from pages.omni import resolve_image_path_param
+from services.omni_library import omni_media_item
 from state.state import AppState
 from state.veo_state import PageState
 
@@ -1461,18 +1461,14 @@ def _generate_with_omni(
     model_config = get_omni_model_config(state.veo_model)
     try:
         add_media_item_to_firestore(
-            MediaItem(
-                gcs_uris=[gcs_uri],
+            omni_media_item(
+                request,
+                gcs_uri,
+                app_state.user_email,
+                model_name=model_config.model_name if model_config else state.veo_model,
+                generation_time=time.time() - start_time,
                 prompt=prompt
                 or f"{STUDIO_MODE_LABELS.get(state.veo_mode)} to {state.resolution}",
-                mime_type="video/mp4",
-                aspect=state.aspect_ratio,
-                resolution=state.resolution,
-                duration=float(state.video_length)
-                if state.veo_mode not in VIDEO_INPUT_MODES
-                else None,
-                user_email=app_state.user_email,
-                model=model_config.model_name if model_config else state.veo_model,
                 mode=state.veo_mode,
                 comment=f"Generated via Gemini Omni mode: {omni_mode(state.veo_mode)}",
             )
