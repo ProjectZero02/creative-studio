@@ -190,9 +190,9 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
         # spike): the literal id works without a custom base_url, so the flag
         # stays False. See nanobanana-2.1-spike-2026-10-06.md.
         requires_base_url=False,
-        # Doc: 15 aspect ratios, including 9:21. Ordered to match the sibling
-        # gemini-3.1-flash-image entry, with the 2.1-only 9:21 appended. The
-        # extreme ones were probed live (see NO_SEARCH_RATIOS).
+        # The doc lists 15 ratios including 9:21, but the API refuses 9:21
+        # (400 INVALID_ARGUMENT, probed live 2026-12-08 with
+        # scripts/spikes/image_ratio_probe.py). These 14 all returned images.
         supported_aspect_ratios=[
             "1:1",
             "3:2",
@@ -208,7 +208,6 @@ GEMINI_IMAGE_MODELS: list[GeminiImageModelConfig] = [
             "9:16",
             "16:9",
             "21:9",
-            "9:21",
         ],
         supported_image_sizes=["1K", "2K", "4K"],
         # Doc input MIME: png/jpeg/webp/heic/heif; video input is supported.

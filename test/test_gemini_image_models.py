@@ -103,9 +103,9 @@ def test_gemini_nano_banana_21_capabilities() -> None:
     assert cfg.requires_base_url is False
     assert cfg.supports_search is True, "NB2.1 supports Google/image search grounding."
     assert cfg.supports_thinking is True
-    # Doc: 15 aspect ratios, including the portrait 9:21 ratio.
-    assert len(cfg.supported_aspect_ratios) == 15
-    assert "9:21" in cfg.supported_aspect_ratios
+    # The doc lists 9:21 too, but the API refuses it (live probe 2026-12-08).
+    assert len(cfg.supported_aspect_ratios) == 14
+    assert "9:21" not in cfg.supported_aspect_ratios
     # Doc resolutions: 1K/2K/4K.
     assert cfg.supported_image_sizes == ["1K", "2K", "4K"]
     # Doc input MIME adds HEIC/HEIF; video input is supported.
