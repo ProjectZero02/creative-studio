@@ -28,6 +28,8 @@ import uuid
 from dataclasses import asdict, dataclass, field, replace
 
 from config.default import Default
+from config.gemini_tts import GEMINI_TTS_VOICE_GENDERS
+from config.voice import voice_label  # noqa: F401 (the Film voice pickers use it)
 from config.omni_models import get_omni_model_config
 from config.veo_models import get_veo_model_config
 
@@ -197,21 +199,8 @@ LANGUAGES: dict[str, str] = {
 
 ASPECT_RATIOS = ["16:9", "9:16"]
 VOICES = ["Kore", "Puck", "Charon", "Aoede", "Fenrir", "Leda", "Orus", "Zephyr"]
-VOICE_GENDER = {
-    "Kore": "female",
-    "Puck": "male",
-    "Charon": "male",
-    "Aoede": "female",
-    "Fenrir": "male",
-    "Leda": "female",
-    "Orus": "male",
-    "Zephyr": "female",
-}
-
-
-def voice_label(name: str) -> str:
-    gender = VOICE_GENDER.get(name)
-    return f"{name} ({gender})" if gender else name
+# English gender words for the planning prompt (one table: config/gemini_tts.py).
+VOICE_GENDER = {v: GEMINI_TTS_VOICE_GENDERS[v].lower() for v in VOICES}
 
 
 # Who speaks each scene's line: a narrator over the picture, or the person on

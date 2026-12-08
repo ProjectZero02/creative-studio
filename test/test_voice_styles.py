@@ -32,9 +32,9 @@ def test_every_style_is_translated() -> None:
 def test_the_home_voice_list_has_the_style_as_hint() -> None:
     voice = next(f for f in so.fields("voice") if f["name"] == "voice")
     aoede = next(o for o in voice["options"] if o["value"] == "Aoede")
-    assert aoede == {"value": "Aoede", "label": "Aoede", "hint": "Breezy"}
+    assert aoede == {"value": "Aoede", "label": "Aoede", "hint": "Female · Breezy"}
 
 
 def test_clear_is_a_voice_style_not_the_erase_button(monkeypatch) -> None:
     monkeypatch.setattr(i18n, "current_lang", lambda: "ar")
-    assert voice_hint("Iapetus") == "واضح"
+    assert voice_hint("Iapetus") == "ذكر · واضح"

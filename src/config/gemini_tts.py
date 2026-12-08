@@ -143,6 +143,27 @@ GEMINI_TTS_VOICE_STYLES = {
     "Zubenelgenubi": "Casual",
 }
 
+# Google's published gender for each voice (Gemini TTS and Chirp 3 HD voice
+# lists), shown in every voice picker so people can tell them apart.
+GEMINI_TTS_VOICE_GENDERS = {
+    **dict.fromkeys(
+        (
+            "Achernar", "Aoede", "Autonoe", "Callirrhoe", "Despina", "Erinome",
+            "Gacrux", "Kore", "Laomedeia", "Leda", "Pulcherrima", "Sulafat",
+            "Vindemiatrix", "Zephyr",
+        ),
+        "Female",
+    ),
+    **dict.fromkeys(
+        (
+            "Achird", "Algenib", "Algieba", "Alnilam", "Charon", "Enceladus",
+            "Fenrir", "Iapetus", "Orus", "Puck", "Rasalgethi", "Sadachbia",
+            "Sadaltager", "Schedar", "Umbriel", "Zubenelgenubi",
+        ),
+        "Male",
+    ),
+}
+
 GEMINI_TTS_ENCODINGS = {
     "X-SAMPA": "PHONETIC_ENCODING_X_SAMPA",
     "IPA": "PHONETIC_ENCODING_IPA",
