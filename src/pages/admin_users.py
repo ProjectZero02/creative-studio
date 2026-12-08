@@ -459,7 +459,7 @@ def _status_pill(active: bool, verified: bool = True):
     )
 
 
-def _row(user: dict, me_email: str):
+def _row(user: dict, me_email: str, owner: str = ""):
     email = user["email"]
     is_self = email == me_email
     locked = _locked(email, me_email, user)
@@ -478,7 +478,12 @@ def _row(user: dict, me_email: str):
         ),
     ):
         _cell_text(user.get("name") or "-", strong=True)
-        _cell_text(email + (t("admin.you") if is_self else ""), muted=True)
+        _cell_text(
+            email
+            + (t("admin.you") if is_self else "")
+            + (t("admin.owner_tag") if owner and email == owner else ""),
+            muted=True,
+        )
         me.select(
             key=email,
             label=t("admin.role"),
@@ -751,8 +756,9 @@ def admin_users_content(embedded: bool = False):
             ),
         ), me.box(style=me.Style(min_width=1100)):
             _header_row()
+            owner = super_admin_email()
             for user in users:
-                _row(user, admin)
+                _row(user, admin, owner)
             if not users:
                 with me.box(style=me.Style(padding=me.Padding.all(24))):
                     _cell_text(
