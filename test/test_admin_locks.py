@@ -153,3 +153,44 @@ def test_add_user_accepts_a_full_email(store, monkeypatch):
     state.add_password = generate_password()
     _run(page.submit_add, SimpleNamespace(key=""))
     assert store.get("new.person@company.com") is not None
+
+
+def test_a_disabled_user_is_deleted_on_the_second_click(store, monkeypatch):
+    store.update(UMA, active=False)
+    page, state = _as(monkeypatch, ADA)
+    _run(page.delete_user, SimpleNamespace(key=UMA))
+    assert store.get(UMA) is not None and state.delete_confirm == UMA
+    _run(page.delete_user, SimpleNamespace(key=UMA))
+    assert store.get(UMA) is None and state.delete_confirm == ""
+
+
+def test_an_active_user_cannot_be_deleted(store, monkeypatch):
+    page, state = _as(monkeypatch, ADA)
+    for _ in range(2):
+        _run(page.delete_user, SimpleNamespace(key=UMA))
+    assert store.get(UMA) is not None
+    assert "Disable" in state.error
+    with pytest.raises(us.UserStoreError):
+        store.delete(UMA)
+
+
+def test_only_the_owner_deletes_a_disabled_admin(store, monkeypatch):
+    store.update(BEA, active=False)
+    page, state = _as(monkeypatch, ADA)
+    for _ in range(2):
+        _run(page.delete_user, SimpleNamespace(key=BEA))
+    assert store.get(BEA) is not None and state.error == page.OTHER_ADMIN
+    page, state = _as(monkeypatch, OWNER)
+    for _ in range(2):
+        _run(page.delete_user, SimpleNamespace(key=BEA))
+    assert store.get(BEA) is None
+
+
+def test_the_owner_account_cannot_be_deleted(store, monkeypatch):
+    monkeypatch.setenv("SUPER_ADMIN_EMAIL", ADA)
+    store.update(OWNER, active=False)
+    page, state = _as(monkeypatch, BEA)
+    monkeypatch.setenv("SUPER_ADMIN_EMAIL", OWNER)
+    for _ in range(2):
+        _run(page.delete_user, SimpleNamespace(key=OWNER))
+    assert store.get(OWNER) is not None

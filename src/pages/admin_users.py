@@ -85,6 +85,7 @@ class AdminUsersState:
     reset_error: str = ""
     link: str = ""  # a confirmation link for the admin to send (A2)
     link_for: str = ""
+    delete_confirm: str = ""  # email waiting for a second Delete click
 
 
 def _load_users(state: AdminUsersState) -> None:
@@ -338,6 +339,45 @@ def toggle_active(e: me.ClickEvent):
     yield
 
 
+def delete_user(e: me.ClickEvent):
+    """Delete a disabled account: the first click asks, the second deletes.
+
+    Their saved chats, media and stories stay (they belong to the email)."""
+    state = me.state(AdminUsersState)
+    admin = _guard(state)
+    if admin is None:
+        yield
+        return
+    email = normalize_email(e.key)
+    record = get_user_store().get(email)
+    if record is None:
+        state.error = "No such user."
+    elif email == admin:
+        state.error = "You can't delete your own account."
+    elif email == super_admin_email():
+        state.error = "The owner account can't be deleted."
+    elif _locked(email, admin, record):
+        state.error = OTHER_ADMIN
+    elif record.get("active"):
+        state.error = "Disable the account before deleting it."
+    elif state.delete_confirm != email:
+        state.delete_confirm = email
+        state.error = ""
+        yield
+        return
+    else:
+        try:
+            get_user_store().delete(email)
+            forget_user(email)
+            state.error = ""
+            state.notice = f"{email} is deleted."
+        except UserStoreError as exc:
+            state.error = str(exc)
+    state.delete_confirm = ""
+    _load_users(state)
+    yield
+
+
 def open_reset(e: me.ClickEvent):
     state = me.state(AdminUsersState)
     admin = _guard(state)
@@ -529,6 +569,17 @@ def _row(user: dict, me_email: str, owner: str = ""):
                 type="flat" if not user.get("active") else "stroked",
                 disabled=is_self or locked,
             )
+            # Only a disabled account can be deleted (never you or the owner).
+            if not user.get("active") and not is_self and email != owner:
+                confirming = me.state(AdminUsersState).delete_confirm == email
+                me.button(
+                    t("admin.confirm_delete") if confirming else t("admin.delete"),
+                    key=email,
+                    on_click=delete_user,
+                    type="stroked",
+                    color="warn",
+                    disabled=locked,
+                )
 
 
 def _header_row():

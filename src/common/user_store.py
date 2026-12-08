@@ -142,6 +142,21 @@ class UserStore:
     def _all(self) -> list[dict]:  # pragma: no cover - abstract
         raise NotImplementedError
 
+    def _remove(self, email: str) -> None:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    def delete(self, email: str) -> bool:
+        """Remove a disabled account. Only disabled ones: disable first, so a
+        delete never signs anyone out mid-session by surprise."""
+        key = normalize_email(email)
+        record = self._get(key) if key else None
+        if record is None:
+            return False
+        if record.get("active"):
+            raise UserStoreError("Disable the account before deleting it.")
+        self._remove(key)
+        return True
+
     # --- reads --------------------------------------------------------- #
     def get(self, email: str) -> dict | None:
         key = normalize_email(email)
@@ -265,6 +280,16 @@ class FileUserStore(UserStore):
         with self._lock:
             return [dict(r) for r in self._load().values()]
 
+    def _remove(self, email: str) -> None:
+        with self._lock:
+            data = self._load()
+            if data.pop(email, None) is None:
+                return
+            tmp = self.path.with_suffix(".tmp")
+            with tmp.open("w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, sort_keys=True)
+            os.replace(tmp, self.path)
+
 
 class FirestoreUserStore(UserStore):
     """Firestore store (collection ``studio_users``)."""
@@ -289,6 +314,9 @@ class FirestoreUserStore(UserStore):
 
     def _all(self) -> list[dict]:
         return [doc.to_dict() for doc in self._col.stream()]
+
+    def _remove(self, email: str) -> None:
+        self._col.document(email).delete()
 
 
 _store: UserStore | None = None
