@@ -104,6 +104,9 @@ def friendly_error(ex: Exception | str) -> str:
         return t("error.quota")
     if "safety" in lowered or "blocked" in lowered:
         return t("error.safety")
+    if "invalid_argument" in lowered or "invalid argument" in lowered:
+        # The API's 400 says only "Request contains an invalid argument."
+        return t("error.invalid")
     if len(text) > 280:
         text = text[:277] + "…"
     return text

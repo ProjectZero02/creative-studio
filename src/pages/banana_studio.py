@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 
 import mesop as me
 
+from components.generation_progress.generation_progress import friendly_error
+
 from common.analytics import log_ui_click
 from common.metadata import (
     MediaItem,
@@ -1034,7 +1036,7 @@ def on_generate_questions_click(e: me.ClickEvent):
         state.critique_questions = questions
     except Exception as ex:
         print(f"ERROR: Failed to generate critique questions. Details: {ex}")
-        yield from show_snackbar(state, f"An error occurred: {ex}")
+        yield from show_snackbar(state, friendly_error(ex))
     finally:
         state.is_generating_questions = False
         yield
@@ -1343,7 +1345,7 @@ def _generate_and_save(base_prompt: str, input_gcs_uris: list[str]):
 
     except Exception as ex:
         print(f"ERROR: Failed to generate images. Details: {ex}")
-        yield from show_snackbar(state, f"An error occurred: {ex}")
+        yield from show_snackbar(state, friendly_error(ex))
         # Ensure loading state is turned off on error
         state.is_generating = False
         state.generation_complete = True  # Mark as complete to stop spinners

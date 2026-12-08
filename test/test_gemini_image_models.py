@@ -178,7 +178,9 @@ def test_generate_and_save_persists_exception_media_item(
     assert fake_state.previous_media_item_id == "failed-item-456"
     assert fake_state.is_generating is False
     assert fake_state.generation_complete is True
-    assert "Agent Platform quota exceeded" in fake_state.snackbar_message
+    # People see a plain line; the raw detail stays on the Library item.
+    assert "quota" in fake_state.snackbar_message.lower()
+    assert "Agent Platform quota exceeded" not in fake_state.snackbar_message
 
 
 def test_fit_image_settings_moves_refused_shapes_and_sizes() -> None:
@@ -199,3 +201,16 @@ def test_fit_image_settings_moves_refused_shapes_and_sizes() -> None:
     # Supported values and unknown models pass through.
     assert fit_image_settings(nb21, "21:9", "4K") == ("21:9", "4K")
     assert fit_image_settings(None, "9:21", "8K") == ("9:21", "8K")
+
+
+def test_invalid_argument_gets_a_plain_message() -> None:
+    """The API's 400 is one vague line; people see what to change instead."""
+    from components.generation_progress.generation_progress import friendly_error
+
+    raw = (
+        "ClientError: 400 INVALID_ARGUMENT. {'error': {'code': 400, 'message': "
+        "'Request contains an invalid argument.', 'status': 'INVALID_ARGUMENT'}}"
+    )
+    message = friendly_error(raw)
+    assert "INVALID_ARGUMENT" not in message
+    assert "shape or size" in message

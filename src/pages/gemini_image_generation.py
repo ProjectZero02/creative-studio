@@ -1462,7 +1462,7 @@ def _generate_and_save(
             analytics_logger.error(f"Could not log the failed attempt: {log_ex}")
         state.is_generating = False
         state.generation_complete = True
-        yield from show_snackbar(state, f"An error occurred: {ex}")
+        yield from show_snackbar(state, friendly_error(ex))
 
     finally:
         state.is_generating = False
