@@ -672,13 +672,24 @@ def _with_count(prompt: str, count: int) -> str:
     return f"{prompt}{sep}Give me {count} images."
 
 
-def _brand_prompt(job: LiveJob, prompt: str, settings: dict[str, str]) -> str:
+def _brand_prompt(
+    job: LiveJob, prompt: str, settings: dict[str, str], logo_attached: bool = False
+) -> str:
     """The prompt with the picked brand (Home's Brand field, audit B5)."""
     from common import brand_kit
 
     if not prompt:
         return prompt
-    return brand_kit.apply(prompt, brand_kit.choose(job.owner, settings.get("brand", "")))
+    brand = brand_kit.choose(job.owner, settings.get("brand", ""))
+    return brand_kit.apply(prompt, brand, logo_attached)
+
+
+def _brand_logo(job: LiveJob, settings: dict[str, str]) -> str:
+    """The brand logo to attach when the prompt asks for a logo or text."""
+    from common import brand_kit
+
+    brand = brand_kit.choose(job.owner, settings.get("brand", ""))
+    return brand_kit.logo_reference(job.prompt, brand)
 
 
 def _real_image(job: LiveJob) -> RunResult:
@@ -695,8 +706,11 @@ def _real_image(job: LiveJob) -> RunResult:
     inputs = _gcs(_image_refs(job))
     if cfg:
         inputs = inputs[: cfg.max_input_images]
+    logo = _brand_logo(job, settings)
+    if logo and logo not in inputs and (not cfg or len(inputs) < cfg.max_input_images):
+        inputs = [*inputs, logo]
     count = max(1, int(settings.get("count") or 1))
-    prompt = _brand_prompt(job, job.prompt, settings)
+    prompt = _brand_prompt(job, job.prompt, settings, bool(logo) and logo in inputs)
     prompt = _with_count(prompt, count)
     aspect = settings.get("aspect") or job.aspect_ratio
     job.progress(1)

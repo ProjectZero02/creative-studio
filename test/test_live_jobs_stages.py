@@ -259,6 +259,32 @@ def test_image_runner_passes_every_setting(monkeypatch, no_library):
     assert job.stage == 3
 
 
+@pytest.mark.parametrize("prompt, attached", [("a fox", False), ("a fox on a mug with our logo", True)])
+def test_image_runner_attaches_the_logo_only_when_asked(monkeypatch, no_library, prompt, attached):
+    from common import brand_kit
+    from models import gemini
+
+    calls = {}
+
+    def fake(**kw):
+        calls.update(kw)
+        return ["gs://b/1.png"], 1.0, [""], None, []
+
+    monkeypatch.setattr(gemini, "generate_image_from_prompt_and_images", fake)
+    monkeypatch.setattr(brand_kit, "_store", brand_kit.MemoryBrandStore())
+    brand_kit.forget()
+    acme = brand_kit.save_brand(OWNER, {"name": "Acme", "logo_uri": "gs://b/logo.png"})
+    job = LiveJob(
+        id="l", owner=OWNER, kind="image", handle="image 1", prompt=prompt,
+        params={"settings": {"brand": acme["id"]}},
+    )
+    live_jobs._real_image(job)
+    brand_kit.forget()
+    assert ("gs://b/logo.png" in calls["images"]) is attached
+    assert ("attached brand logo" in calls["prompt"]) is attached
+    assert ("Don't add logos or text." in calls["prompt"]) is not attached
+
+
 def test_music_runner_uses_lyrics_count_and_image(monkeypatch, no_library):
     from models import lyria
 
