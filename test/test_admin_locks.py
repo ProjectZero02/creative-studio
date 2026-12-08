@@ -101,11 +101,27 @@ def test_the_owner_can_change_other_admins(store, monkeypatch):
     assert state.error == ""
 
 
-def test_no_owner_set_means_no_admin_changes_another(store, monkeypatch):
+def test_without_super_admin_the_first_admin_is_the_owner(store, monkeypatch):
+    """The deploy never set SUPER_ADMIN_EMAIL, which left nobody able to
+    change another admin. The bootstrap admin is the owner then."""
     monkeypatch.delenv("SUPER_ADMIN_EMAIL")
-    page, _state = _as(monkeypatch, OWNER)
+    monkeypatch.setenv("BOOTSTRAP_ADMIN_EMAIL", OWNER.upper())
+    assert us.super_admin_email() == OWNER
+    page, state = _as(monkeypatch, OWNER)
     _run(page.toggle_active, SimpleNamespace(key=ADA))
-    assert store.get(ADA)["active"] is True
+    assert store.get(ADA)["active"] is False and state.error == ""
+    page, state = _as(monkeypatch, BEA)
+    _run(page.on_role_change, SimpleNamespace(key=ADA, value="user"))
+    assert store.get(ADA)["role"] == "admin" and state.error == page.OTHER_ADMIN
+
+
+def test_with_no_owner_settings_the_oldest_admin_is_the_owner(store, monkeypatch):
+    monkeypatch.delenv("SUPER_ADMIN_EMAIL")
+    monkeypatch.delenv("BOOTSTRAP_ADMIN_EMAIL", raising=False)
+    for email, when in ((OWNER, "2026-01"), (ADA, "2026-03"), (BEA, "2026-02")):
+        store._put(email, {**store.get(email), "created_at": f"{when}-01T00:00:00+00:00"})
+    us._owner_cache.update(email="", at=0.0, store=None)
+    assert us.super_admin_email() == OWNER
 
 
 def test_the_row_controls_are_locked_for_other_admins(store, monkeypatch):
@@ -114,3 +130,67 @@ def test_the_row_controls_are_locked_for_other_admins(store, monkeypatch):
     assert page._locked(UMA, ADA) is False
     assert page._locked(ADA, ADA) is False
     assert page._locked(BEA, OWNER) is False
+
+
+@pytest.mark.parametrize(
+    "email",
+    ["name@", "@company.com", "name", "name@company", "name@@company.com", "na me@company.com", " "],
+)
+def test_add_user_refuses_an_incomplete_email(store, monkeypatch, email):
+    page, state = _as(monkeypatch, OWNER)
+    before = len(store.list_users())
+    _run(page.on_add_email, SimpleNamespace(value=email))
+    state.add_password = generate_password()
+    _run(page.submit_add, SimpleNamespace(key=""))
+    assert state.add_error == page.t("admin.bad_email")
+    assert len(store.list_users()) == before
+
+
+def test_add_user_accepts_a_full_email(store, monkeypatch):
+    page, state = _as(monkeypatch, OWNER)
+    _run(page.on_add_email, SimpleNamespace(value="New.Person@Company.com"))
+    assert state.add_error == ""
+    state.add_password = generate_password()
+    _run(page.submit_add, SimpleNamespace(key=""))
+    assert store.get("new.person@company.com") is not None
+
+
+def test_a_disabled_user_is_deleted_on_the_second_click(store, monkeypatch):
+    store.update(UMA, active=False)
+    page, state = _as(monkeypatch, ADA)
+    _run(page.delete_user, SimpleNamespace(key=UMA))
+    assert store.get(UMA) is not None and state.delete_confirm == UMA
+    _run(page.delete_user, SimpleNamespace(key=UMA))
+    assert store.get(UMA) is None and state.delete_confirm == ""
+
+
+def test_an_active_user_cannot_be_deleted(store, monkeypatch):
+    page, state = _as(monkeypatch, ADA)
+    for _ in range(2):
+        _run(page.delete_user, SimpleNamespace(key=UMA))
+    assert store.get(UMA) is not None
+    assert "Disable" in state.error
+    with pytest.raises(us.UserStoreError):
+        store.delete(UMA)
+
+
+def test_only_the_owner_deletes_a_disabled_admin(store, monkeypatch):
+    store.update(BEA, active=False)
+    page, state = _as(monkeypatch, ADA)
+    for _ in range(2):
+        _run(page.delete_user, SimpleNamespace(key=BEA))
+    assert store.get(BEA) is not None and state.error == page.OTHER_ADMIN
+    page, state = _as(monkeypatch, OWNER)
+    for _ in range(2):
+        _run(page.delete_user, SimpleNamespace(key=BEA))
+    assert store.get(BEA) is None
+
+
+def test_the_owner_account_cannot_be_deleted(store, monkeypatch):
+    monkeypatch.setenv("SUPER_ADMIN_EMAIL", ADA)
+    store.update(OWNER, active=False)
+    page, state = _as(monkeypatch, BEA)
+    monkeypatch.setenv("SUPER_ADMIN_EMAIL", OWNER)
+    for _ in range(2):
+        _run(page.delete_user, SimpleNamespace(key=OWNER))
+    assert store.get(OWNER) is not None
