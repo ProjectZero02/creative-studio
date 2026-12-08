@@ -295,9 +295,18 @@ class LiveJobs:
         try:
             from common import test_mode, usage
 
-            runner = (self._runners or default_runners())[job.kind]
+            # Pick the runner inside acting_for: in this worker thread that is
+            # the only way Test Mode knows whose job it is (audit A6).
             with usage.acting_for(job.owner, feature=job.feature):
-                result = runner(job)
+                job.sample = test_mode.user_on()
+                runner = (self._runners or default_runners())[job.kind]
+                try:
+                    result = runner(job)
+                except test_mode.TestModeBlocked:
+                    # A path with no placeholder of its own hit the backstop:
+                    # show a sample instead of a failure.
+                    job.sample = True
+                    result = sample_result(job)
             job.gcs_uri = result.gcs_uri
             job.display_url = result.display_url
             job.mime_type = result.mime_type
