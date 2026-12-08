@@ -529,12 +529,7 @@ def _row(user: dict, me_email: str, owner: str = ""):
         ),
     ):
         _cell_text(user.get("name") or "-", strong=True)
-        _cell_text(
-            email
-            + (t("admin.you") if is_self else "")
-            + (t("admin.owner_tag") if owner and email == owner else ""),
-            muted=True,
-        )
+        _cell_text(email + (t("admin.you") if is_self else ""), muted=True)
         me.select(
             key=email,
             label=t("admin.role"),
@@ -548,8 +543,22 @@ def _row(user: dict, me_email: str, owner: str = ""):
             on_selection_change=on_role_change,
             style=me.Style(width=120, margin=me.Margin(top=4)),
         )
-        with me.box():
+        with me.box(style=me.Style(display="flex", gap=6, flex_wrap="wrap")):
             _status_pill(bool(user.get("active")), user.get("verified", True) is not False)
+            if owner and email == owner:
+                # The one admin who may change other admins.
+                me.text(
+                    t("admin.owner_tag"),
+                    style=me.Style(
+                        display="inline-block",
+                        padding=me.Padding.symmetric(vertical=2, horizontal=10),
+                        border_radius=999,
+                        font_size=12,
+                        font_weight=600,
+                        background=me.theme_var("primary-container"),
+                        color=me.theme_var("on-primary-container"),
+                    ),
+                )
         _cell_text(_fmt(user.get("created_at", "")), muted=True)
         _cell_text(_fmt(user.get("last_login", "")), muted=True)
         with me.box(style=me.Style(display="flex", gap=4, flex_wrap="wrap")):
